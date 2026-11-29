@@ -25,9 +25,12 @@ public class SupporterSmokeItem extends net.minecraft.item.Item {
     private static final double VIEW_RANGE = 512.0;
     private static final double MIN_VIEW_DOT = 0.70;
 
-    // Large, saturated reds only: no scattered white sparks.
-    private static final DustParticleEffect HOT_SCARLET = new DustParticleEffect(0xFF1008, 4.0f);
-    private static final DustParticleEffect DEEP_CRIMSON = new DustParticleEffect(0xD90018, 4.0f);
+    // Three visible layers, matching the reference: hot white centre, vivid red body, grey smoke cap.
+    private static final DustParticleEffect WHITE_CORE = new DustParticleEffect(0xFFF3E6, 3.8f);
+    private static final DustParticleEffect HOT_SCARLET = new DustParticleEffect(0xFF160D, 4.0f);
+    private static final DustParticleEffect DEEP_CRIMSON = new DustParticleEffect(0xB9001B, 4.0f);
+    private static final DustParticleEffect ASH_GREY = new DustParticleEffect(0x858080, 3.8f);
+    private static final DustParticleEffect SOOT_GREY = new DustParticleEffect(0x555052, 3.5f);
 
     private static final Map<ServerWorld, List<Flare>> ACTIVE_FLARES = new WeakHashMap<>();
 
@@ -79,8 +82,9 @@ public class SupporterSmokeItem extends net.minecraft.item.Item {
         }
 
         // Keep the scene dense without flooding the client when a whole stand section is visible.
-        int density = Math.max(1, 8 / (int) Math.ceil(Math.sqrt(visible.size())));
-        int interval = Math.min(10, 3 + visible.size() / 16);
+        int density = Math.max(1, Math.min(3,
+                14 / (int) Math.ceil(Math.sqrt(visible.size()))));
+        int interval = Math.min(7, 2 + visible.size() / 24);
         long now = world.getTime();
         List<Flare> active = ACTIVE_FLARES.computeIfAbsent(world, key -> new ArrayList<>());
 
@@ -126,24 +130,64 @@ public class SupporterSmokeItem extends net.minecraft.item.Item {
             float fade = age > DURATION_TICKS - 20
                     ? Math.max(0.10f, (DURATION_TICKS - age) / 20.0f) : 1.0f;
 
-            // The plume widens into overlapping red billows as it climbs, like a stadium stand.
-            double expansion = 0.70 + Math.min(1.55, age * 0.018);
-            double swayX = Math.sin((age + flare.phase) * 0.12) * 0.50;
-            double swayZ = Math.cos((age + flare.phase) * 0.095) * 0.38;
+            // Each plume is a continuous, overlapping cloud rather than isolated dots.
+            double expansion = 0.92 + Math.min(1.85, age * 0.022);
+            double swayX = Math.sin((age + flare.phase) * 0.12) * 0.42;
+            double swayZ = Math.cos((age + flare.phase) * 0.095) * 0.36;
 
-            // A concentrated red base joins eight overlapping layers up to the roof line.
+            // Bright, almost-white centre at the base, surrounded by saturated red.
+            world.spawnParticles(WHITE_CORE, true, true,
+                    flare.x, flare.y + 1.0, flare.z,
+                    flare.density * 5, 0.38, 0.48, 0.38, 0.012);
+            world.spawnParticles(ParticleTypes.CLOUD, true, true,
+                    flare.x, flare.y + 1.3, flare.z,
+                    flare.density * 3, 0.62, 0.58, 0.62, 0.006);
+            world.spawnParticles(ParticleTypes.WHITE_SMOKE, true, true,
+                    flare.x, flare.y + 1.8, flare.z,
+                    flare.density * 2, 0.48, 0.72, 0.48, 0.008);
             world.spawnParticles(HOT_SCARLET, true, true,
-                    flare.x, flare.y + 0.85, flare.z,
-                    flare.density * 3, 0.34, 0.62, 0.34, 0.012);
+                    flare.x, flare.y + 1.1, flare.z,
+                    flare.density * 8, 0.62, 0.58, 0.62, 0.014);
 
-            for (int height = 1; height <= PLUME_HEIGHT; height += 4) {
-                double layerWave = Math.sin((age + flare.phase) * 0.15 + height * 0.32) * 0.22;
-                double radius = expansion * (0.66 + height / (double) PLUME_HEIGHT * 0.62);
-                DustParticleEffect colour = (height / 4) % 2 == 0 ? HOT_SCARLET : DEEP_CRIMSON;
-                world.spawnParticles(colour, true, true,
-                        flare.x + swayX + layerWave, flare.y + height, flare.z + swayZ - layerWave,
-                        flare.density, radius, 1.65, radius, 0.018);
+            // White-hot glow remains concentrated in the lower part of the plume.
+            for (int height = 1; height <= 7; height += 3) {
+                world.spawnParticles(WHITE_CORE, true, true,
+                        flare.x + swayX * 0.45, flare.y + height, flare.z + swayZ * 0.45,
+                        flare.density * 2, 0.72, 1.20, 0.72, 0.010);
             }
+
+            // Thick red billows form the main body and overlap at each height.
+            for (int height = 2; height <= PLUME_HEIGHT; height += 3) {
+                double layerWave = Math.sin((age + flare.phase) * 0.15 + height * 0.32) * 0.24;
+                double radius = expansion * (0.72 + height / (double) PLUME_HEIGHT * 0.78);
+                DustParticleEffect red = (height / 3) % 2 == 0 ? HOT_SCARLET : DEEP_CRIMSON;
+                world.spawnParticles(red, true, true,
+                        flare.x + swayX + layerWave, flare.y + height,
+                        flare.z + swayZ - layerWave,
+                        flare.density * 3, radius, 1.75, radius, 0.018);
+            }
+
+            // Grey smoke rises behind and above the red body, giving the plume depth.
+            for (int height = 8; height <= PLUME_HEIGHT + 4; height += 6) {
+                double radius = expansion * (0.70 + height / (double) PLUME_HEIGHT * 0.65);
+                world.spawnParticles(ASH_GREY, true, true,
+                        flare.x + swayX * 1.25, flare.y + height, flare.z + swayZ * 1.25,
+                        flare.density * 2, radius, 1.65, radius, 0.014);
+                world.spawnParticles(SOOT_GREY, true, true,
+                        flare.x - swayX * 0.8, flare.y + height + 1.5, flare.z - swayZ * 0.8,
+                        flare.density, radius * 0.80, 1.8, radius * 0.80, 0.010);
+                world.spawnParticles(ParticleTypes.LARGE_SMOKE, true, true,
+                        flare.x + swayX, flare.y + height + 1.0, flare.z + swayZ,
+                        flare.density * 2, radius * 0.62, 1.5, radius * 0.62, 0.012);
+                world.spawnParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, true, true,
+                        flare.x - swayX, flare.y + height, flare.z - swayZ,
+                        flare.density, radius * 0.72, 1.8, radius * 0.72, 0.008);
+            }
+
+            // A few tall signal-smoke particles connect the overlapping clouds toward the roof.
+            world.spawnParticles(ParticleTypes.CAMPFIRE_SIGNAL_SMOKE, true, true,
+                    flare.x + swayX, flare.y + PLUME_HEIGHT * 0.62, flare.z + swayZ,
+                    flare.density * 2, 0.38, 2.0, 0.38, 0.006);
         }
 
         if (flares.isEmpty()) ACTIVE_FLARES.remove(world);
