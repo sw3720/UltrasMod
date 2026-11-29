@@ -4,12 +4,27 @@ import kr.ultrasmod.block.SupporterFlagBlock;
 import kr.ultrasmod.client.FlagArtScreen;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.fabricmc.fabric.api.event.client.player.ClientPreAttackCallback;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.util.ActionResult;
 
 public class UltrasModClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
+        // Left-clicking with the red flare triggers all supporter stands visible in the view cone.
+        // Intercept vanilla attack while the flare is held so blocks and entities are not hit.
+        ClientPreAttackCallback.EVENT.register((client, player, clickCount) -> {
+            if (!player.getMainHandStack().isOf(UltrasMod.RED_SUPPORTER_SMOKE)) {
+                return false;
+            }
+
+            if (clickCount != 0 && client.getNetworkHandler() != null) {
+                ClientPlayNetworking.send(new UltrasMod.TriggerFlarePayload());
+            }
+            return true;
+        });
+
         // Keep the in-game flag and banner design editor available.
         UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {
             if (!world.isClient) return ActionResult.PASS;
