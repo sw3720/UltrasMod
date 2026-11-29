@@ -50,7 +50,6 @@ public class UltrasMod implements ModInitializer {
     private static final int CHEER_CLAP_3 = 3;
     private static final int CHEER_CLAP_4 = 4;
     private static final int CHEER_HANDS = 5;
-    private static final int CHEER_SCARF = 6;
 
     private static final class CheerState {
         private final ArmorStandEntity stand;
@@ -228,7 +227,6 @@ public class UltrasMod implements ModInitializer {
         stand.removeCommandTag("ultrasmod_jump");
         stand.removeCommandTag("ultrasmod_clap");
         stand.removeCommandTag("ultrasmod_hands");
-        stand.removeCommandTag("ultrasmod_scarfwave");
         stand.removeCommandTag("ultrasmod_sync_jump");
         stand.removeCommandTag("ultrasmod_clap3");
         stand.removeCommandTag("ultrasmod_clap4");
@@ -238,7 +236,6 @@ public class UltrasMod implements ModInitializer {
             case CHEER_JUMP -> stand.addCommandTag("ultrasmod_jump");
             case CHEER_CLAP_2 -> stand.addCommandTag("ultrasmod_clap");
             case CHEER_HANDS -> stand.addCommandTag("ultrasmod_hands");
-            case CHEER_SCARF -> stand.addCommandTag("ultrasmod_scarfwave");
             case CHEER_SYNC_JUMP -> stand.addCommandTag("ultrasmod_sync_jump");
             case CHEER_CLAP_3 -> stand.addCommandTag("ultrasmod_clap3");
             case CHEER_CLAP_4 -> stand.addCommandTag("ultrasmod_clap4");
@@ -251,14 +248,8 @@ public class UltrasMod implements ModInitializer {
         stand.setVelocity(0.0, 0.0, 0.0);
         stand.setPosition(stand.getX(), state.baseY, stand.getZ());
 
-        if (mode == CHEER_SCARF) {
-            ItemStack scarf = new ItemStack(SUPPORTER_SCARF);
-            stand.equipStack(EquipmentSlot.MAINHAND, scarf.copy());
-            stand.equipStack(EquipmentSlot.OFFHAND, scarf.copy());
-        } else {
-            stand.equipStack(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
-            stand.equipStack(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
-        }
+        stand.equipStack(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+        stand.equipStack(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
     }
 
     private static double findGroundPosition(ServerWorld world, ArmorStandEntity stand) {
@@ -311,14 +302,6 @@ public class UltrasMod implements ModInitializer {
                     stand.setLeftArmRotation(new EulerAngle(-10.0f, 0.0f, -10.0f));
                     float yaw = wave * 24.0f;
                     float roll = 150.0f + wave * 12.0f;
-                    stand.setRightArmRotation(new EulerAngle(-8.0f, -yaw, roll));
-                }
-                case CHEER_SCARF -> {
-                    stand.setPosition(stand.getX(), state.baseY, stand.getZ());
-
-                    float yaw = wave * 22.0f;
-                    float roll = 150.0f + wave * 10.0f;
-                    stand.setLeftArmRotation(new EulerAngle(-8.0f, yaw, -roll));
                     stand.setRightArmRotation(new EulerAngle(-8.0f, -yaw, roll));
                 }
                 default -> {

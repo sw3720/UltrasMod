@@ -44,7 +44,6 @@ public class SupporterSmokeItem extends Item {
             ACTIVE_FLARES.computeIfAbsent(serverWorld, key -> new ArrayList<>()).add(
                     new Flare(user.getX(), user.getY(), user.getZ(), serverWorld.getTime()));
         }
-        user.getItemCooldownManager().set(user.getStackInHand(hand), (int) DURATION_TICKS);
         return ActionResult.SUCCESS;
     }
 

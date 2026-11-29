@@ -4,6 +4,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
+import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.text.Text;
 
 import javax.imageio.ImageIO;
@@ -11,7 +12,6 @@ import java.awt.Color;
 import java.awt.Font;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
-import org.lwjgl.glfw.GLFW;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -37,6 +37,7 @@ public class FlagArtScreen extends Screen {
     private boolean bucketTool, backgroundMode, textTool;
     private String textInput = "";
     private int textSize = 10;
+    private TextFieldWidget textField;
 
     public FlagArtScreen(boolean banner, int designId) {
         super(Text.literal(banner ? "응원 걸개 그림판" : "응원 깃발 그림판"));
@@ -73,6 +74,20 @@ public class FlagArtScreen extends Screen {
             textTool = !textTool; bucketTool = false; backgroundMode = false;
             button.setMessage(Text.literal(textTool ? "글씨 도구: 켜짐" : "글씨 도구"));
         }).dimensions(width / 2 + 95, paletteY + 23, 95, 20).build());
+
+        textField = new TextFieldWidget(textRenderer, width / 2 - 145, paletteY + 50,
+                290, 20, Text.literal("걸개 글씨 입력"));
+        textField.setMaxLength(32);
+        textField.setPlaceholder(Text.literal("한글과 띄어쓰기를 입력하세요"));
+        textField.setText(textInput);
+        textField.setChangedListener(value -> textInput = value);
+        addDrawableChild(textField);
+        addDrawableChild(ButtonWidget.builder(Text.literal("A−"), button -> {
+            textSize = Math.max(6, textSize - 1);
+        }).dimensions(width / 2 + 151, paletteY + 50, 28, 20).build());
+        addDrawableChild(ButtonWidget.builder(Text.literal("A+"), button -> {
+            textSize = Math.min(18, textSize + 1);
+        }).dimensions(width / 2 + 183, paletteY + 50, 28, 20).build());
         addDrawableChild(ButtonWidget.builder(Text.literal("도안 저장"), button -> saveDesign())
                 .dimensions(width / 2 - 105, height - 28, 100, 20).build());
         addDrawableChild(ButtonWidget.builder(Text.literal("전체 지우기"), button -> clearCanvas())
@@ -106,40 +121,11 @@ public class FlagArtScreen extends Screen {
             }
         }
         String mode = textTool
-                ? "글씨: " + (textInput.isEmpty() ? "키보드로 입력하세요" : textInput)
-                    + " · 크기 " + textSize + " · 캔버스를 클릭해 배치 · + / - 크기 조절"
-                : backgroundMode ? "팔레트에서 이 깃발의 배경색을 선택하세요"
+                ? "입력창에 한글·영문·띄어쓰기를 입력한 뒤 캔버스를 클릭하세요 · 글씨 크기 " + textSize
+                : backgroundMode ? "팔레트에서 배경색을 선택하세요"
                 : bucketTool ? "채울 영역을 클릭하세요" : "마우스로 자유롭게 그리세요";
-        context.drawCenteredTextWithShadow(textRenderer, mode, width / 2, paletteY + 47, 0xFFFFFF);
+        context.drawCenteredTextWithShadow(textRenderer, mode, width / 2, paletteY + 75, 0xFFFFFF);
         super.render(context, mouseX, mouseY, delta);
-    }
-
-    @Override
-    public boolean charTyped(char chr, int modifiers) {
-        if (textTool && !Character.isISOControl(chr) && textInput.length() < 32) {
-            textInput += chr;
-            return true;
-        }
-        return super.charTyped(chr, modifiers);
-    }
-
-    @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (textTool) {
-            if (keyCode == GLFW.GLFW_KEY_BACKSPACE) {
-                if (!textInput.isEmpty()) textInput = textInput.substring(0, textInput.length() - 1);
-                return true;
-            }
-            if (keyCode == GLFW.GLFW_KEY_EQUAL || keyCode == GLFW.GLFW_KEY_KP_ADD) {
-                textSize = Math.min(18, textSize + 1);
-                return true;
-            }
-            if (keyCode == GLFW.GLFW_KEY_MINUS || keyCode == GLFW.GLFW_KEY_KP_SUBTRACT) {
-                textSize = Math.max(6, textSize - 1);
-                return true;
-            }
-        }
-        return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
     @Override
@@ -197,11 +183,11 @@ public class FlagArtScreen extends Screen {
     }
 
     private void stampText(int x, int y) {
-        if (textInput.isBlank()) return;
+        if (textInput.isEmpty()) return;
         BufferedImage overlay = new BufferedImage(canvasWidth, canvasHeight, BufferedImage.TYPE_INT_ARGB);
         Graphics2D graphics = overlay.createGraphics();
         graphics.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_OFF);
-        graphics.setFont(new Font(Font.SANS_SERIF, Font.BOLD, textSize));
+        graphics.setFont(new Font(Font.DIALOG, Font.BOLD, textSize));
         graphics.setColor(new Color(COLORS[selectedColor], true));
         graphics.drawString(textInput, x, Math.min(canvasHeight - 1, y + textSize - 1));
         graphics.dispose();
