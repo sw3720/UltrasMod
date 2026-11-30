@@ -30,9 +30,10 @@ public class SupporterMegaphoneItem extends Item {
     private static final int CLAP_3 = 3;
     private static final int CLAP_4 = 4;
     private static final int HANDS = 5;
+    private static final int MIXED = 6;
     private static final String[] MODE_NAMES = {
             "엇박 점핑", "정박 점핑", "2박 박수",
-            "3박 박수", "4박 박수", "오른팔 응원"
+            "3박 박수", "4박 박수", "오른팔 응원", "혼합 응원"
     };
 
     private final SoundEvent sound;
@@ -86,6 +87,7 @@ public class SupporterMegaphoneItem extends Item {
         if (stand.getCommandTags().contains("ultrasmod_sync_jump")) return SYNC_JUMP;
         if (stand.getCommandTags().contains("ultrasmod_clap3")) return CLAP_3;
         if (stand.getCommandTags().contains("ultrasmod_clap4")) return CLAP_4;
+        if (stand.getCommandTags().contains("ultrasmod_mixed")) return MIXED;
         return -1;
     }
 

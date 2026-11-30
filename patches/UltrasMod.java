@@ -68,11 +68,14 @@ public class UltrasMod implements ModInitializer {
     private static final int CHEER_CLAP_3 = 3;
     private static final int CHEER_CLAP_4 = 4;
     private static final int CHEER_HANDS = 5;
+    private static final int CHEER_MIXED = 6;
 
     private static final class CheerState {
         private final ArmorStandEntity stand;
         private final double baseY;
         private final long jumpPhaseOffset;
+        // Stable per-stand assignment: 25% idle, 37.5% staggered jump, 37.5% right-arm wave.
+        private final int mixedRole;
         private int mode;
 
         private CheerState(ArmorStandEntity stand, double baseY, int mode, long jumpPhaseOffset) {
@@ -80,6 +83,7 @@ public class UltrasMod implements ModInitializer {
             this.baseY = baseY;
             this.mode = mode;
             this.jumpPhaseOffset = jumpPhaseOffset;
+            this.mixedRole = Math.floorMod(stand.getUuid().hashCode(), 8);
         }
     }
 
@@ -248,6 +252,7 @@ public class UltrasMod implements ModInitializer {
         stand.removeCommandTag("ultrasmod_sync_jump");
         stand.removeCommandTag("ultrasmod_clap3");
         stand.removeCommandTag("ultrasmod_clap4");
+        stand.removeCommandTag("ultrasmod_mixed");
         stand.addCommandTag("ultrasmod_cheering");
 
         switch (mode) {
@@ -257,6 +262,7 @@ public class UltrasMod implements ModInitializer {
             case CHEER_SYNC_JUMP -> stand.addCommandTag("ultrasmod_sync_jump");
             case CHEER_CLAP_3 -> stand.addCommandTag("ultrasmod_clap3");
             case CHEER_CLAP_4 -> stand.addCommandTag("ultrasmod_clap4");
+            case CHEER_MIXED -> stand.addCommandTag("ultrasmod_mixed");
             default -> throw new IllegalArgumentException("Unknown cheer mode " + mode);
         }
 
@@ -290,7 +296,7 @@ public class UltrasMod implements ModInitializer {
         // A shared clock keeps animation smooth, while each stand applies its own
         // stable phase offset to create staggered, out-of-sync jumping.
         long time = world.getTime();
-        float wave = (float) Math.sin(time * 0.38);
+        float handWave = (float) Math.sin(time * 0.72);
 
         var iterator = active.entrySet().iterator();
         while (iterator.hasNext()) {
@@ -309,18 +315,22 @@ public class UltrasMod implements ModInitializer {
 
             switch (state.mode) {
                 case CHEER_JUMP -> applyJumpPose(state, stand, time, true);
-                case CHEER_SYNC_JUMP -> applyJumpPose(state, stand, time, false);
+                case CHEER_SYNC_JUMP -> applySyncJumpPose(state, stand, time);
                 case CHEER_CLAP_2 -> { stand.setPosition(stand.getX(), state.baseY, stand.getZ()); applyClapPose(stand, time, 2); }
                 case CHEER_CLAP_3 -> { stand.setPosition(stand.getX(), state.baseY, stand.getZ()); applyClapPose(stand, time, 3); }
                 case CHEER_CLAP_4 -> { stand.setPosition(stand.getX(), state.baseY, stand.getZ()); applyClapPose(stand, time, 4); }
-                case CHEER_HANDS -> {
-                    stand.setPosition(stand.getX(), state.baseY, stand.getZ());
-
-                    // One-arm cheering: keep the left arm still and wave only the right arm.
-                    stand.setLeftArmRotation(new EulerAngle(-10.0f, 0.0f, -10.0f));
-                    float yaw = wave * 24.0f;
-                    float roll = 150.0f + wave * 12.0f;
-                    stand.setRightArmRotation(new EulerAngle(-8.0f, -yaw, roll));
+                case CHEER_HANDS -> applyRightArmPose(stand, state.baseY, handWave);
+                case CHEER_MIXED -> {
+                    switch (state.mixedRole) {
+                        case 0, 1 -> {
+                            // 25% keep a relaxed, stationary pose.
+                            stand.setPosition(stand.getX(), state.baseY, stand.getZ());
+                            stand.setLeftArmRotation(new EulerAngle(-10.0f, 0.0f, -10.0f));
+                            stand.setRightArmRotation(new EulerAngle(-10.0f, 0.0f, 10.0f));
+                        }
+                        case 2, 3, 4 -> applyJumpPose(state, stand, time, true);
+                        default -> applyRightArmPose(stand, state.baseY, handWave);
+                    }
                 }
                 default -> {
                     stand.setPosition(stand.getX(), state.baseY, stand.getZ());
@@ -329,6 +339,26 @@ public class UltrasMod implements ModInitializer {
             }
         }
         if (active.isEmpty()) ACTIVE_SUPPORTERS.remove(world);
+    }
+
+    private static void applyRightArmPose(ArmorStandEntity stand, double baseY, float wave) {
+        stand.setPosition(stand.getX(), baseY, stand.getZ());
+        stand.setLeftArmRotation(new EulerAngle(-10.0f, 0.0f, -10.0f));
+
+        // Faster, clearer right-arm waving than the previous animation.
+        float yaw = wave * 28.0f;
+        float roll = 150.0f + wave * 16.0f;
+        stand.setRightArmRotation(new EulerAngle(-8.0f, -yaw, roll));
+    }
+
+    /** A small synchronized bounce, closer to a compact football terrace chant hop. */
+    private static void applySyncJumpPose(CheerState state, ArmorStandEntity stand, long time) {
+        long phase = Math.floorMod(time, 16L);
+        double hop = Math.max(0.0, Math.sin(phase * (Math.PI * 2.0 / 16.0))) * 0.20;
+        stand.setPosition(stand.getX(), state.baseY + hop, stand.getZ());
+
+        stand.setLeftArmRotation(new EulerAngle(-8.0f, 0.0f, -142.0f));
+        stand.setRightArmRotation(new EulerAngle(-8.0f, 0.0f, 142.0f));
     }
 
     private static void applyJumpPose(CheerState state, ArmorStandEntity stand,
