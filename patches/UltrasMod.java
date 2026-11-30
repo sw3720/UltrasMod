@@ -74,7 +74,7 @@ public class UltrasMod implements ModInitializer {
         private final ArmorStandEntity stand;
         private final double baseY;
         private final long jumpPhaseOffset;
-        // Stable per-stand assignment: 25% idle, 37.5% staggered jump, 37.5% right-arm wave.
+        // Stable per-stand assignment: 25% idle, 65% synchronized hop, 10% right-arm wave.
         private final int mixedRole;
         private int mode;
 
@@ -83,7 +83,7 @@ public class UltrasMod implements ModInitializer {
             this.baseY = baseY;
             this.mode = mode;
             this.jumpPhaseOffset = jumpPhaseOffset;
-            this.mixedRole = Math.floorMod(stand.getUuid().hashCode(), 8);
+            this.mixedRole = Math.floorMod(stand.getUuid().hashCode(), 20);
         }
     }
 
@@ -322,13 +322,14 @@ public class UltrasMod implements ModInitializer {
                 case CHEER_HANDS -> applyRightArmPose(stand, state.baseY, handWave);
                 case CHEER_MIXED -> {
                     switch (state.mixedRole) {
-                        case 0, 1 -> {
-                            // 25% keep a relaxed, stationary pose.
+                        case 0, 1, 2, 3, 4 -> {
+                            // 25% stay still.
                             stand.setPosition(stand.getX(), state.baseY, stand.getZ());
                             stand.setLeftArmRotation(new EulerAngle(-10.0f, 0.0f, -10.0f));
                             stand.setRightArmRotation(new EulerAngle(-10.0f, 0.0f, 10.0f));
                         }
-                        case 2, 3, 4 -> applyJumpPose(state, stand, time, true);
+                        case 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17 ->
+                                applySyncJumpPose(state, stand, time);
                         default -> applyRightArmPose(stand, state.baseY, handWave);
                     }
                 }
@@ -353,8 +354,11 @@ public class UltrasMod implements ModInitializer {
 
     /** A small synchronized bounce, closer to a compact football terrace chant hop. */
     private static void applySyncJumpPose(CheerState state, ArmorStandEntity stand, long time) {
-        long phase = Math.floorMod(time, 16L);
-        double hop = Math.max(0.0, Math.sin(phase * (Math.PI * 2.0 / 16.0))) * 0.20;
+        // One complete low hop every 8 ticks (0.4 s): rise, peak, land, repeat.
+        // The parabola reaches zero at both ends, so there is no 0.3-second idle pause.
+        long phase = Math.floorMod(time, 8L);
+        double t = phase / 7.0;
+        double hop = 4.0 * 0.20 * t * (1.0 - t);
         stand.setPosition(stand.getX(), state.baseY + hop, stand.getZ());
 
         stand.setLeftArmRotation(new EulerAngle(-8.0f, 0.0f, -142.0f));
