@@ -13,7 +13,7 @@ import net.minecraft.util.math.BlockPos;
 
 /** Stores the movement state for the pivoting supporter flag cloth. */
 public class FlagPoleBlockEntity extends BlockEntity {
-    private boolean swinging;
+    private boolean swinging = true;
 
     public FlagPoleBlockEntity(BlockPos pos, BlockState state) {
         super(UltrasMod.FLAG_POLE_BLOCK_ENTITY, pos, state);
@@ -47,7 +47,7 @@ public class FlagPoleBlockEntity extends BlockEntity {
     @Override
     protected void readNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
         super.readNbt(nbt, registries);
-        swinging = nbt.getBoolean("Swinging");
+        swinging = !nbt.contains("Swinging") || nbt.getBoolean("Swinging");
     }
 
     @Override
