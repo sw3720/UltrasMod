@@ -241,6 +241,15 @@ public class FlagArtScreen extends Screen {
                     """);
             BufferedImage animation = buildFlutterSheet();
             ImageIO.write(animation, "PNG", textureDir.resolve(textureName() + ".png").toFile());
+            // The 3D renderer samples a single texture, while the saved artwork animation remains available separately.
+            BufferedImage staticCloth = new BufferedImage(canvasWidth, canvasHeight, BufferedImage.TYPE_INT_ARGB);
+            for (int y = 0; y < canvasHeight; y++) {
+                for (int x = 0; x < canvasWidth; x++) {
+                    staticCloth.setRGB(x, y, pixels[y][x]);
+                }
+            }
+            ImageIO.write(staticCloth, "PNG",
+                    textureDir.resolve(textureName() + "_static.png").toFile());
             Path metadata = textureDir.resolve(textureName() + ".png.mcmeta");
             String frameList = java.util.stream.IntStream.range(0, CLOTH_FRAME_COUNT)
                     .mapToObj(Integer::toString)

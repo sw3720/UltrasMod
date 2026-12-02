@@ -155,6 +155,9 @@ for kind, (frame_width, frame_height) in {"flag": (96, 160), "banner": (256, 64)
         sheet.paste(flag_frame(kind, frame), (0, frame * frame_height))
     texture_path = OUT / "block" / f"{kind}_cloth.png"
     sheet.save(texture_path, optimize=True)
+    # A single-frame copy is used by the block-entity renderer, which animates a deforming mesh itself.
+    static_path = OUT / "block" / f"{kind}_cloth_static.png"
+    sheet.crop((0, 0, frame_width, frame_height)).save(static_path, optimize=True)
     metadata_path = texture_path.with_name(texture_path.name + ".mcmeta")
     if frame_count > 1:
         metadata_path.write_text(
@@ -470,6 +473,9 @@ def write_canvas_models(block_name, texture_name, width, height):
     for design in range(DESIGN_SLOTS):
         numbered_texture = f"{texture_name}_{design:02d}"
         shutil.copyfile(base_texture, textures_dir / f"{numbered_texture}.png")
+        static_base = textures_dir / f"{texture_name}_static.png"
+        if static_base.exists():
+            shutil.copyfile(static_base, textures_dir / f"{numbered_texture}_static.png")
         if base_meta.exists():
             shutil.copyfile(base_meta, textures_dir / f"{numbered_texture}.png.mcmeta")
         for part in range(36):

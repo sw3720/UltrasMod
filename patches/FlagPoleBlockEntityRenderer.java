@@ -37,7 +37,7 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
 
         int design = state.get(SupporterFlagBlock.DESIGN);
         Identifier texture = Identifier.of(UltrasMod.MOD_ID,
-                "textures/block/flag_cloth_" + String.format(Locale.ROOT, "%02d", design) + ".png");
+                "textures/block/flag_cloth_" + String.format(Locale.ROOT, "%02d", design) + "_static.png");
         VertexConsumer vertices = vertexConsumers.getBuffer(RenderLayer.getEntityCutoutNoCull(texture));
 
         Direction facing = state.get(SupporterFlagBlock.FACING);
