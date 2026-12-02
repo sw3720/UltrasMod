@@ -22,6 +22,7 @@ import java.util.ArrayDeque;
 public class FlagArtScreen extends Screen {
     private static final int PIXELS_PER_BLOCK = 8;
     private static final int MAX_PIXEL_SIZE = 8;
+    private static final int CLOTH_FRAME_COUNT = 16;
     private static final int[] COLORS = {
             0xFFFFFFFF, 0xFF111111, 0xFF168A45, 0xFF0D4A2B,
             0xFF1769AA, 0xFF4FC3F7, 0xFFC62828, 0xFFF4C430,
@@ -241,21 +242,20 @@ public class FlagArtScreen extends Screen {
             BufferedImage animation = buildFlutterSheet();
             ImageIO.write(animation, "PNG", textureDir.resolve(textureName() + ".png").toFile());
             Path metadata = textureDir.resolve(textureName() + ".png.mcmeta");
-            if (banner) {
-                Files.deleteIfExists(metadata);
-            } else {
-                Files.writeString(metadata, """
-                        {
-                          "animation": {
-                            "width": %d,
-                            "height": %d,
-                            "frametime": 3,
-                            "interpolate": true,
-                            "frames": [0, 1, 2, 3]
-                          }
-                        }
-                        """.formatted(canvasWidth, canvasHeight));
-            }
+            String frameList = java.util.stream.IntStream.range(0, CLOTH_FRAME_COUNT)
+                    .mapToObj(Integer::toString)
+                    .collect(java.util.stream.Collectors.joining(", "));
+            Files.writeString(metadata, """
+                    {
+                      "animation": {
+                        "width": %d,
+                        "height": %d,
+                        "frametime": 2,
+                        "interpolate": true,
+                        "frames": [%s]
+                      }
+                    }
+                    """.formatted(canvasWidth, canvasHeight, frameList));
             if (client.player != null) client.player.sendMessage(Text.literal(
                     "개별 도안 저장 완료. 리소스 팩 'UltrasMod_Custom_Art'를 켜고 F3+T를 눌러 적용하세요."
             ), false);
@@ -266,27 +266,58 @@ public class FlagArtScreen extends Screen {
         }
     }
 
+    /**
+     * Creates a looping cloth-material animation. The flag's pole-side edge and
+     * the banner's top edge stay anchored; the free fabric ripples and catches light.
+     * The artwork is warped together with the cloth, so letters and symbols move naturally.
+     */
     private BufferedImage buildFlutterSheet() {
-        if (banner) {
-            BufferedImage still = new BufferedImage(canvasWidth, canvasHeight, BufferedImage.TYPE_INT_ARGB);
-            for (int y = 0; y < canvasHeight; y++)
-                for (int x = 0; x < canvasWidth; x++) still.setRGB(x, y, pixels[y][x]);
-            return still;
-        }
-        BufferedImage image = new BufferedImage(canvasWidth, canvasHeight * 4, BufferedImage.TYPE_INT_ARGB);
-        for (int frame = 0; frame < 4; frame++) {
-            for (int x = 0; x < canvasWidth; x++) {
-                int offset = (int) Math.round(Math.sin(x * 0.18 + frame * Math.PI / 2.0) * 2.25);
-                int edge = canvasHeight - 1
-                        + (int) Math.round(Math.sin(x * 0.18 + frame * Math.PI / 2.0) * 2.0);
-                for (int y = 0; y < canvasHeight; y++) {
-                    int sourceY = Math.max(0, Math.min(canvasHeight - 1, y + offset));
-                    int color = pixels[sourceY][x];
-                    if (!banner && y > edge) color &= 0x00FFFFFF;
-                    image.setRGB(x, frame * canvasHeight + y, color);
+        BufferedImage sheet = new BufferedImage(
+                canvasWidth, canvasHeight * CLOTH_FRAME_COUNT, BufferedImage.TYPE_INT_ARGB);
+
+        for (int frame = 0; frame < CLOTH_FRAME_COUNT; frame++) {
+            double time = Math.PI * 2.0 * frame / CLOTH_FRAME_COUNT;
+
+            for (int y = 0; y < canvasHeight; y++) {
+                double v = y / (double) Math.max(1, canvasHeight - 1);
+                for (int x = 0; x < canvasWidth; x++) {
+                    double u = x / (double) Math.max(1, canvasWidth - 1);
+
+                    // A flag is attached along its left edge; a banner hangs from its top edge.
+                    double freeEdge = banner ? Math.pow(v, 1.45) : Math.pow(u, 1.45);
+                    double phase = banner
+                            ? time - v * 1.8 + u * 0.45
+                            : time - u * 2.05 + v * 0.18;
+
+                    double shiftX = banner
+                            ? freeEdge * 2.6 * Math.sin(phase)
+                            : freeEdge * 1.5 * Math.cos(phase);
+                    double shiftY = banner
+                            ? freeEdge * 1.0 * Math.cos(phase)
+                            : freeEdge * 3.1 * Math.sin(phase);
+
+                    int sourceX = (int) Math.max(0,
+                            Math.min(canvasWidth - 1, Math.round(x + shiftX)));
+                    int sourceY = (int) Math.max(0,
+                            Math.min(canvasHeight - 1, Math.round(y + shiftY)));
+                    int color = pixels[sourceY][sourceX];
+
+                    int alpha = (color >>> 24) & 0xFF;
+                    if (alpha != 0) {
+                        // Moving light and dark folds make the cloth read as fabric, not a sliding decal.
+                        double fold = Math.cos(phase * 1.25 + (banner ? v : u) * 4.5);
+                        double brightness = 0.90 + 0.16 * (0.5 + 0.5 * fold);
+                        int red = Math.min(255, (int) Math.round(((color >>> 16) & 0xFF) * brightness));
+                        int green = Math.min(255, (int) Math.round(((color >>> 8) & 0xFF) * brightness));
+                        int blue = Math.min(255, (int) Math.round((color & 0xFF) * brightness));
+                        color = (alpha << 24) | (red << 16) | (green << 8) | blue;
+                    }
+
+                    sheet.setRGB(x, frame * canvasHeight + y, color);
                 }
             }
         }
-        return image;
+        return sheet;
     }
+}
 }

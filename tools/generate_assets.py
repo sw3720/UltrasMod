@@ -5,6 +5,7 @@ import json, math, random, shutil, struct, subprocess, sys, wave
 from PIL import Image, ImageDraw
 
 OUT = Path(sys.argv[1])
+CLOTH_FRAME_COUNT = 16
 for folder in ("block", "item", "entity"):
     (OUT / folder).mkdir(parents=True, exist_ok=True)
 
@@ -35,12 +36,51 @@ def bitmap_text(draw, text, center_x, y, fill, outline, scale=1):
                     draw.rectangle((x, py, x+scale-1, py+scale-1), fill=fill)
 
 
+
+def flutter_cloth_surface(source, kind, frame):
+    """Warp the complete artwork as one fabric surface, with an anchored edge."""
+    width, height = source.size
+    source_pixels = source.load()
+    output = Image.new("RGBA", source.size, (0, 0, 0, 0))
+    output_pixels = output.load()
+    time_phase = 2.0 * math.pi * frame / CLOTH_FRAME_COUNT
+
+    for y in range(height):
+        v = y / max(1, height - 1)
+        for x in range(width):
+            u = x / max(1, width - 1)
+            if kind == "flag":
+                free_edge = u ** 1.45
+                phase = time_phase - u * 2.05 + v * 0.18
+                shift_x = free_edge * width * 0.016 * math.cos(phase)
+                shift_y = free_edge * height * 0.050 * math.sin(phase)
+                fold_axis = u
+            else:
+                free_edge = v ** 1.45
+                phase = time_phase - v * 1.8 + u * 0.45
+                shift_x = free_edge * width * 0.010 * math.sin(phase)
+                shift_y = free_edge * height * 0.035 * math.cos(phase)
+                fold_axis = v
+
+            source_x = max(0, min(width - 1, round(x + shift_x)))
+            source_y = max(0, min(height - 1, round(y + shift_y)))
+            red, green, blue, alpha = source_pixels[source_x, source_y]
+            if alpha:
+                fold = math.cos(phase * 1.25 + fold_axis * 4.5)
+                brightness = 0.90 + 0.16 * (0.5 + 0.5 * fold)
+                red = min(255, int(round(red * brightness)))
+                green = min(255, int(round(green * brightness)))
+                blue = min(255, int(round(blue * brightness)))
+            output_pixels[x, y] = (red, green, blue, alpha)
+
+    return output
+
 def flag_frame(kind, frame):
     # Each frame is shaped like its installed multi-block canvas.
     w, h = (96, 160) if kind == "flag" else (256, 64)
     img = Image.new("RGBA", (w, h), (0, 0, 0, 255))
     px = img.load()
-    phase = frame * math.pi / 2
+    phase = frame * (2.0 * math.pi / CLOTH_FRAME_COUNT)
     for y in range(h):
         for x in range(w):
             wave = math.sin(x / max(3.0, w / 10) + phase) * (h * .035)
@@ -104,12 +144,12 @@ def flag_frame(kind, frame):
             edge = int(h - 5 + math.sin(x / max(3.0, w / 10) + phase) * 7)
             for y in range(max(0, edge), h):
                 result_pixels[x, y] = (0, 0, 0, 0)
-    return result
+    return flutter_cloth_surface(result, kind, frame)
 
 
 for kind, (frame_width, frame_height) in {"flag": (96, 160), "banner": (256, 64)}.items():
-    # Flags wave; large supporter banners stay rigid and readable.
-    frame_count = 4 if kind == "flag" else 1
+    # Both flag and banner use the same looping animated cloth material.
+    frame_count = CLOTH_FRAME_COUNT
     sheet = Image.new("RGBA", (frame_width, frame_height * frame_count))
     for frame in range(frame_count):
         sheet.paste(flag_frame(kind, frame), (0, frame * frame_height))
@@ -120,7 +160,7 @@ for kind, (frame_width, frame_height) in {"flag": (96, 160), "banner": (256, 64)
         metadata_path.write_text(
             json.dumps({"animation": {
                 "width": frame_width, "height": frame_height,
-                "frametime": 3, "interpolate": True, "frames": [0, 1, 2, 3]
+                "frametime": 2, "interpolate": True, "frames": list(range(frame_count))
             }}, indent=2) + "\n", encoding="utf-8"
         )
     else:
