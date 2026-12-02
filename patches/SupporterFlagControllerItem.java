@@ -8,7 +8,7 @@ import net.minecraft.text.Text;
 import net.minecraft.util.ActionResult;
 import net.minecraft.world.World;
 
-/** Dedicated hand-held controller for raising and lowering installed supporter flags. */
+/** Hand-held controller for rotating the installed flag around its fixed top rail. */
 public class SupporterFlagControllerItem extends Item {
     public SupporterFlagControllerItem(Settings settings) {
         super(settings);
@@ -26,10 +26,9 @@ public class SupporterFlagControllerItem extends Item {
         SupporterFlagBlock.MotionToggleResult result = block.toggleMotion(world, context.getBlockPos());
         if (context.getPlayer() != null) {
             String message = switch (result) {
-                case STARTED -> "깃발 승강을 시작했습니다.";
-                case STOPPED -> "깃발 승강을 멈췄습니다.";
-                case BLOCKED -> "깃발 위쪽 4블록의 공간을 비워야 작동합니다.";
-                case INVALID -> "완성된 3×5 깃발을 바라보고 사용하세요.";
+                case STARTED -> "깃발 회전을 시작했습니다.";
+                case STOPPED -> "깃발 회전을 멈췄습니다.";
+                case INVALID -> "깃대에 연결된 완성된 3×5 깃발을 클릭하세요.";
             };
             context.getPlayer().sendMessage(Text.literal(message), true);
         }

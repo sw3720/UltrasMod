@@ -1,6 +1,7 @@
 package kr.ultrasmod;
 
 import kr.ultrasmod.block.SupporterFlagBlock;
+import kr.ultrasmod.block.entity.FlagPoleBlockEntity;
 import kr.ultrasmod.item.SupporterFlagControllerItem;
 import kr.ultrasmod.item.SupporterSmokeItem;
 import kr.ultrasmod.item.SupporterSoundItem;
@@ -8,6 +9,7 @@ import kr.ultrasmod.item.SupporterMegaphoneItem;
 import kr.ultrasmod.item.SupporterCanvasItem;
 import kr.ultrasmod.item.UltrasFanStandItem;
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -29,6 +31,7 @@ import net.minecraft.registry.Registries;
 import net.minecraft.registry.Registry;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
+import net.minecraft.block.entity.BlockEntityType;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.util.ActionResult;
@@ -98,6 +101,14 @@ public class UltrasMod implements ModInitializer {
             new SupporterFlagBlock(AbstractBlock.Settings.copy(Blocks.WHITE_WOOL)
                     .registryKey(RegistryKey.of(RegistryKeys.BLOCK, id("supporter_banner")))
                     .strength(0.7f).nonOpaque().noCollision()), 12, 3);
+
+    // Block entity state is attached to each tile; the renderer draws the full cloth from PART=0.
+    public static final BlockEntityType<FlagPoleBlockEntity> FLAG_POLE_BLOCK_ENTITY = Registry.register(
+            Registries.BLOCK_ENTITY_TYPE,
+            id("flag_pole"),
+            FabricBlockEntityTypeBuilder.create(FlagPoleBlockEntity::new,
+                    SUPPORTER_FLAG_BLOCK, SUPPORTER_BANNER_BLOCK).build()
+    );
     public static final Item SUPPORTER_FLAG_CONTROLLER = registerItem("supporter_flag_controller",
             new SupporterFlagControllerItem(itemSettings("supporter_flag_controller").maxCount(1)));
 

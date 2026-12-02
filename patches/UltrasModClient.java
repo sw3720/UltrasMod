@@ -2,6 +2,8 @@ package kr.ultrasmod;
 
 import kr.ultrasmod.block.SupporterFlagBlock;
 import kr.ultrasmod.client.FlagArtScreen;
+import kr.ultrasmod.client.FlagPoleBlockEntityRenderer;
+import net.minecraft.client.render.block.entity.BlockEntityRendererFactories;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.client.player.ClientPreAttackCallback;
@@ -12,6 +14,8 @@ import net.minecraft.util.ActionResult;
 public class UltrasModClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
+        BlockEntityRendererFactories.register(UltrasMod.FLAG_POLE_BLOCK_ENTITY, FlagPoleBlockEntityRenderer::new);
+
         // Left-clicking with the red flare triggers all supporter stands visible in the view cone.
         // Intercept vanilla attack while the flare is held so blocks and entities are not hit.
         ClientPreAttackCallback.EVENT.register((client, player, clickCount) -> {

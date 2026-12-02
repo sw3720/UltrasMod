@@ -497,6 +497,11 @@ def write_canvas_models(block_name, texture_name, width, height):
                 }]
             }
 
+            # The flag cloth is rendered as one pivoting 3D surface by FlagPoleBlockEntityRenderer.
+            # Keep only the pole and fixed mounting hardware in the block models.
+            if block_name == "supporter_flag":
+                model["elements"] = []
+
             # Complete assembly: a continuous five-block mast runs along the left edge.
             # The three-block top rail holds the cloth and connects the pole to the fence.
             if block_name == "supporter_flag":
