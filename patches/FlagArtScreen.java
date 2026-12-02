@@ -320,4 +320,3 @@ public class FlagArtScreen extends Screen {
         return sheet;
     }
 }
-}
