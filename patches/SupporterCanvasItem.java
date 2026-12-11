@@ -3,6 +3,7 @@ package kr.ultrasmod.item;
 import kr.ultrasmod.block.SupporterFlagBlock;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.block.Block;
+import net.minecraft.block.FenceBlock;
 import net.minecraft.item.BlockItem;
 import net.minecraft.item.ItemUsageContext;
 import net.minecraft.text.Text;
@@ -32,16 +33,28 @@ public class SupporterCanvasItem extends BlockItem {
         World world = context.getWorld();
         if (world.isClient) return ActionResult.SUCCESS;
 
-        BlockPos floorPos = context.getBlockPos();
-        if (context.getSide() != Direction.UP
-                || !world.getBlockState(floorPos).isSolidBlock(world, floorPos)) {
-            if (context.getPlayer() != null) context.getPlayer().sendMessage(
-                    Text.literal("깃발은 울타리가 아니라 단단한 바닥 윗면에 설치하세요."), false);
-            return ActionResult.FAIL;
+        BlockPos clickedPos = context.getBlockPos();
+        boolean isLargeFlag = width == 3 && height == 5;
+        BlockPos anchor;
+        if (isLargeFlag) {
+            if (context.getSide() != Direction.UP
+                    || !world.getBlockState(clickedPos).isSolidBlock(world, clickedPos)) {
+                if (context.getPlayer() != null) context.getPlayer().sendMessage(
+                        Text.literal("깃발은 울타리가 아니라 단단한 바닥 윗면에 설치하세요."), false);
+                return ActionResult.FAIL;
+            }
+            // The bottom of the pole is planted directly on the clicked floor block.
+            anchor = clickedPos.up();
+        } else {
+            // Keep the existing fence-mounted placement for supporter banners.
+            if (!(world.getBlockState(clickedPos).getBlock() instanceof FenceBlock)
+                    || context.getSide().getAxis() == Direction.Axis.Y) {
+                if (context.getPlayer() != null) context.getPlayer().sendMessage(
+                        Text.literal("걸개는 울타리의 수직 면에 설치하세요."), false);
+                return ActionResult.FAIL;
+            }
+            anchor = clickedPos.offset(context.getSide());
         }
-
-        // The bottom of the pole is planted directly on the clicked floor block.
-        BlockPos anchor = floorPos.up();
         Direction facing = context.getHorizontalPlayerFacing().getOpposite();
         Direction across = facing.rotateYCounterclockwise();
 
