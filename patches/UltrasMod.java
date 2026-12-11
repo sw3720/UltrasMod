@@ -363,13 +363,13 @@ public class UltrasMod implements ModInitializer {
         stand.setRightArmRotation(new EulerAngle(-8.0f, -yaw, roll));
     }
 
-    /** A small synchronized bounce, closer to a compact football terrace chant hop. */
+    /** Synchronized terrace-style bounce with a clearer, higher lift. */
     private static void applySyncJumpPose(CheerState state, ArmorStandEntity stand, long time) {
-        // One complete low hop every 8 ticks (0.4 s): rise, peak, land, repeat.
-        // The parabola reaches zero at both ends, so there is no 0.3-second idle pause.
+        // One continuous synchronized hop every 8 ticks; peak height is 0.38 blocks.
+        // The parabola reaches zero at both ends, with no added pause between jumps.
         long phase = Math.floorMod(time, 8L);
         double t = phase / 7.0;
-        double hop = 4.0 * 0.20 * t * (1.0 - t);
+        double hop = 4.0 * 0.38 * t * (1.0 - t);
         stand.setPosition(stand.getX(), state.baseY + hop, stand.getZ());
 
         stand.setLeftArmRotation(new EulerAngle(-8.0f, 0.0f, -142.0f));
@@ -389,7 +389,7 @@ public class UltrasMod implements ModInitializer {
         stand.setRightArmRotation(new EulerAngle(-8.0f, 0.0f, lift));
     }
 
-    /** Each beat is a short clap stroke followed by a rest before the next beat. */
+    /** 2/3/4-beat clapping with both arms kept raised above the head throughout. */
     private static void applyClapPose(ArmorStandEntity stand, long time, int beats) {
         // The caller keeps the stand on its recorded baseline.
         long ticksPerBeat = 10L;
@@ -405,9 +405,11 @@ public class UltrasMod implements ModInitializer {
             pulse = 0.0f;
         }
 
-        float angle = 28.0f + pulse * 62.0f;
-        stand.setLeftArmRotation(new EulerAngle(-18.0f, 0.0f, -angle));
-        stand.setRightArmRotation(new EulerAngle(-18.0f, 0.0f, angle));
+        // Keep the arms in a raised V throughout the whole bar; only bring them
+        // slightly inward on each beat so the clapping motion stays above the head.
+        float spread = 28.0f - pulse * 22.0f;
+        stand.setLeftArmRotation(new EulerAngle(-8.0f, spread, -150.0f));
+        stand.setRightArmRotation(new EulerAngle(-8.0f, -spread, 150.0f));
     }
 
     @Override
