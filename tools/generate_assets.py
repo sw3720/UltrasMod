@@ -503,41 +503,10 @@ def write_canvas_models(block_name, texture_name, width, height):
                 }]
             }
 
-            # The flag cloth is rendered as one pivoting 3D surface by FlagPoleBlockEntityRenderer.
-            # Keep only the pole and fixed mounting hardware in the block models.
+            # The complete pole and cloth are drawn by one block-entity renderer.
+            # Keep the 3×5 placement grid invisible; no fence-mounted pole remains behind.
             if block_name == "supporter_flag":
                 model["elements"] = []
-
-            # Complete assembly: a continuous five-block mast runs along the left edge.
-            # The three-block top rail holds the cloth and connects the pole to the fence.
-            if block_name == "supporter_flag":
-                if column == 0:
-                    model["elements"].append({
-                        "from": [0.8, 0.0, 14.0],
-                        "to": [2.6, 16.0, 15.8],
-                        "faces": {face: {"texture": "#pole"} for face in
-                                  ("north", "south", "east", "west", "up", "down")}
-                    })
-                if row == 0:
-                    model["elements"].append({
-                        "from": [0.0, 14.0, 12.8],
-                        "to": [16.0, 16.0, 15.4],
-                        "faces": {face: {"texture": "#pole"} for face in
-                                  ("north", "south", "east", "west", "up", "down")}
-                    })
-                    if column == width // 2:
-                        model["elements"].append({
-                            "from": [7.0, 14.0, 0.0],
-                            "to": [9.0, 16.0, 14.0],
-                            "faces": {face: {"texture": "#pole"} for face in
-                                      ("north", "south", "east", "west", "up", "down")}
-                        })
-                        model["elements"].append({
-                            "from": [6.0, 13.5, 0.0],
-                            "to": [10.0, 16.0, 1.5],
-                            "faces": {face: {"texture": "#mount"} for face in
-                                      ("north", "south", "east", "west", "up", "down")}
-                        })
             model_name = f"{block_name}_d{design:02d}_part_{part}"
             model_path = models_dir / f"{model_name}.json"
             model_path.write_text(json.dumps(model, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -557,8 +526,18 @@ def write_canvas_models(block_name, texture_name, width, height):
     (models_dir / f"{block_name}.json").write_text(
         json.dumps({"parent": default_model}, indent=2) + "\n", encoding="utf-8"
     )
+    if block_name == "supporter_flag":
+        icon_path = OUT / "item" / "supporter_flag.png"
+        with Image.open(textures_dir / f"{texture_name}_static.png") as icon_image:
+            icon_image.resize((64, 64), Image.Resampling.LANCZOS).save(icon_path)
+        item_model = {
+            "parent": "minecraft:item/generated",
+            "textures": {"layer0": "ultrasmod:item/supporter_flag"}
+        }
+    else:
+        item_model = {"parent": default_model}
     (item_dir / f"{block_name}.json").write_text(
-        json.dumps({"parent": default_model}, indent=2) + "\n", encoding="utf-8"
+        json.dumps(item_model, indent=2) + "\n", encoding="utf-8"
     )
 
 write_canvas_models("supporter_flag", "flag_cloth", 3, 5)

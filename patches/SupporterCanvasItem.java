@@ -3,8 +3,6 @@ package kr.ultrasmod.item;
 import kr.ultrasmod.block.SupporterFlagBlock;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.FenceBlock;
 import net.minecraft.item.BlockItem;
 import net.minecraft.item.ItemUsageContext;
 import net.minecraft.text.Text;
@@ -12,10 +10,12 @@ import net.minecraft.util.ActionResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.world.World;
+
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
+/** Places a complete upright flag assembly on a solid floor. */
 public class SupporterCanvasItem extends BlockItem {
     private static final int DESIGN_SLOTS = 64;
     private final int width;
@@ -31,20 +31,28 @@ public class SupporterCanvasItem extends BlockItem {
     public ActionResult useOnBlock(ItemUsageContext context) {
         World world = context.getWorld();
         if (world.isClient) return ActionResult.SUCCESS;
-        if (!(world.getBlockState(context.getBlockPos()).getBlock() instanceof FenceBlock)
-                || context.getSide().getAxis() == Direction.Axis.Y) {
+
+        BlockPos floorPos = context.getBlockPos();
+        if (context.getSide() != Direction.UP
+                || !world.getBlockState(floorPos).isSolidBlock(world, floorPos)) {
             if (context.getPlayer() != null) context.getPlayer().sendMessage(
-                    Text.literal("울타리의 수직 면을 클릭하면 깃대와 고정대가 연결된 깃발 한 세트가 설치됩니다."), false);
+                    Text.literal("깃발은 울타리가 아니라 단단한 바닥 윗면에 설치하세요."), false);
             return ActionResult.FAIL;
         }
-        BlockPos anchor = context.getBlockPos().offset(context.getSide());
+
+        // The bottom of the pole is planted directly on the clicked floor block.
+        BlockPos anchor = floorPos.up();
         Direction facing = context.getHorizontalPlayerFacing().getOpposite();
         Direction across = facing.rotateYCounterclockwise();
 
         for (int row = 0; row < height; row++) {
             for (int column = 0; column < width; column++) {
                 BlockPos pos = anchor.offset(across, column).up(height - 1 - row);
-                if (!world.getBlockState(pos).isReplaceable()) return ActionResult.FAIL;
+                if (!world.getBlockState(pos).isReplaceable()) {
+                    if (context.getPlayer() != null) context.getPlayer().sendMessage(
+                            Text.literal("깃발이 펼쳐질 3×5 공간을 비워 주세요."), false);
+                    return ActionResult.FAIL;
+                }
             }
         }
 
@@ -66,19 +74,18 @@ public class SupporterCanvasItem extends BlockItem {
         for (int row = 0; row < height; row++) {
             for (int column = 0; column < width; column++) {
                 BlockPos pos = anchor.offset(across, column).up(height - 1 - row);
-                BlockState state = canvas.getDefaultState()
+                world.setBlockState(pos, canvas.getDefaultState()
                         .with(SupporterFlagBlock.FACING, facing)
                         .with(SupporterFlagBlock.PART, row * width + column)
-                        .with(SupporterFlagBlock.DESIGN, designId);
-                world.setBlockState(pos, state, Block.NOTIFY_ALL);
+                        .with(SupporterFlagBlock.DESIGN, designId), Block.NOTIFY_ALL);
             }
         }
+
         if (context.getPlayer() == null || !context.getPlayer().getAbilities().creativeMode)
             context.getStack().decrement(1);
         return ActionResult.CONSUME;
     }
 
-    /** Places one complete pole-mounted flag assembly; each installation receives its own editable design slot. */
     private static int reserveDesignSlot() throws IOException {
         Path counter = FabricLoader.getInstance().getConfigDir().resolve("ultrasmod-design-slot.txt");
         Files.createDirectories(counter.getParent());

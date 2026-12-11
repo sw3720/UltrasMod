@@ -68,7 +68,7 @@ public class SupporterFlagBlock extends Block implements BlockEntityProvider {
         return VoxelShapes.empty();
     }
 
-    /** Toggle cloth rotation about the fixed horizontal mounting rail, without moving any blocks. */
+    /** Toggle the complete pole-and-cloth assembly around the planted floor pivot. */
     public MotionToggleResult toggleMotion(World world, BlockPos clickedPos) {
         BlockState clicked = world.getBlockState(clickedPos);
         if (!clicked.isOf(UltrasMod.SUPPORTER_FLAG_BLOCK)) return MotionToggleResult.INVALID;

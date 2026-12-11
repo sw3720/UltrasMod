@@ -26,9 +26,9 @@ public class SupporterFlagControllerItem extends Item {
         SupporterFlagBlock.MotionToggleResult result = block.toggleMotion(world, context.getBlockPos());
         if (context.getPlayer() != null) {
             String message = switch (result) {
-                case STARTED -> "깃발 회전을 시작했습니다.";
-                case STOPPED -> "깃발 회전을 멈췄습니다.";
-                case INVALID -> "깃대에 연결된 완성된 3×5 깃발을 클릭하세요.";
+                case STARTED -> "깃대와 깃발 전체의 회전을 시작했습니다.";
+                case STOPPED -> "깃대와 깃발 전체의 회전을 멈췄습니다.";
+                case INVALID -> "바닥에 설치한 완성된 3×5 깃발을 클릭하세요.";
             };
             context.getPlayer().sendMessage(Text.literal(message), true);
         }
