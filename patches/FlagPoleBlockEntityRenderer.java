@@ -23,8 +23,6 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
     private static final int FLAG_HEIGHT = 5;
     private static final float CLOTH_BOTTOM = 1.5f;
     private static final float POLE_HEIGHT = 7.5f;
-    private static final int SEGMENTS_X = 24;
-    private static final int SEGMENTS_Y = 40;
     private static final float PIVOT_X = 0.41f;
     private static final float PIVOT_Z = 0.50f;
 
@@ -73,39 +71,25 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
                 0.48f, POLE_HEIGHT, 0.57f, light, overlay);
 
         VertexConsumer cloth = vertexConsumers.getBuffer(RenderLayer.getEntityCutoutNoCull(clothTexture));
-        for (int gy = 0; gy < SEGMENTS_Y; gy++) {
-            float v0 = gy / (float) SEGMENTS_Y;
-            float v1 = (gy + 1) / (float) SEGMENTS_Y;
-            for (int gx = 0; gx < SEGMENTS_X; gx++) {
-                float u0 = gx / (float) SEGMENTS_X;
-                float u1 = (gx + 1) / (float) SEGMENTS_X;
 
-                float[] p00 = clothPoint(u0, v0, time);
-                float[] p10 = clothPoint(u1, v0, time);
-                float[] p11 = clothPoint(u1, v1, time);
-                float[] p01 = clothPoint(u0, v1, time);
+        // Draw the entire square artwork as one continuous cloth surface (two triangles).
+        // Only the free edge shifts slightly with the wind; no per-cell strips or seams.
+        float wind = (float) Math.sin(time * 0.19) * 0.11f;
+        float[] topLeft = new float[]{0.455f, CLOTH_BOTTOM + FLAG_HEIGHT, 0.50f};
+        float[] bottomLeft = new float[]{0.455f, CLOTH_BOTTOM, 0.50f};
+        float[] bottomRight = new float[]{0.455f + FLAG_WIDTH, CLOTH_BOTTOM,
+                0.50f + wind};
+        float[] topRight = new float[]{0.455f + FLAG_WIDTH, CLOTH_BOTTOM + FLAG_HEIGHT,
+                0.50f + wind};
 
-                clothVertex(cloth, matrices, p00, u0, v0, light, overlay);
-                clothVertex(cloth, matrices, p01, u0, v1, light, overlay);
-                clothVertex(cloth, matrices, p11, u1, v1, light, overlay);
-                clothVertex(cloth, matrices, p00, u0, v0, light, overlay);
-                clothVertex(cloth, matrices, p11, u1, v1, light, overlay);
-                clothVertex(cloth, matrices, p10, u1, v0, light, overlay);
-            }
-        }
+        clothVertex(cloth, matrices, topLeft, 0.0f, 0.0f, light, overlay);
+        clothVertex(cloth, matrices, bottomLeft, 0.0f, 1.0f, light, overlay);
+        clothVertex(cloth, matrices, bottomRight, 1.0f, 1.0f, light, overlay);
+
+        clothVertex(cloth, matrices, topLeft, 0.0f, 0.0f, light, overlay);
+        clothVertex(cloth, matrices, bottomRight, 1.0f, 1.0f, light, overlay);
+        clothVertex(cloth, matrices, topRight, 1.0f, 0.0f, light, overlay);
         matrices.pop();
-    }
-
-    /** Cloth is attached to the mast; only its free edge gets wind-driven deformation. */
-    private static float[] clothPoint(float u, float v, double time) {
-        double phase = time * 0.19 - u * 4.4 + v * 0.72;
-        float x = 0.455f + u * FLAG_WIDTH;
-        float y = CLOTH_BOTTOM + FLAG_HEIGHT * (1.0f - v)
-                + (float) (Math.sin(phase * 0.62) * 0.035 * u * v);
-        float z = 0.50f
-                + (float) (Math.sin(phase) * 0.18 * u)
-                + (float) (Math.sin(time * 0.11 - v * 1.7) * 0.045 * u);
-        return new float[]{x, y, z};
     }
 
     private static void renderBox(VertexConsumer consumer, MatrixStack matrices,
