@@ -11,7 +11,7 @@ import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
 
-/** Stores the movement state for the pivoting supporter flag cloth. */
+/** Stores the individually phased, hand-waved motion of a supporter flag. */
 public class FlagPoleBlockEntity extends BlockEntity {
     private boolean swinging = true;
 
@@ -32,56 +32,58 @@ public class FlagPoleBlockEntity extends BlockEntity {
         return swinging;
     }
 
-    private double getSwingPhase(float tickDelta) {
-        return (getWorld() == null ? 0.0 : getWorld().getTime() + tickDelta) * 0.075;
+    /** Stable per-block seed: nearby flags do not share the same rhythm or starting point. */
+    private double getMotionSeed() {
+        long value = getPos().asLong();
+        value ^= value >>> 33;
+        value *= 0xff51afd7ed558ccdL;
+        value ^= value >>> 33;
+        value *= 0xc4ceb9fe1a85ec53L;
+        value ^= value >>> 33;
+        return ((value >>> 11) * 0x1.0p-53) * Math.PI * 2.0;
     }
 
-    /** Small irregular sideways tilt; the main movement is vertical, not a figure-eight. */
+    private double getMotionSpeed() {
+        long value = getPos().asLong() * 0x9e3779b97f4a7c15L;
+        value ^= value >>> 29;
+        double variation = ((value >>> 12) & 0xffffL) / 65535.0;
+        return 0.88 + variation * 0.25;
+    }
+
+    /** Shared phase for the pole and fabric, with a subtle uneven human rhythm. */
+    public double getMotionPhase(float tickDelta) {
+        if (getWorld() == null) return getMotionSeed();
+        double seed = getMotionSeed();
+        double raw = (getWorld().getTime() + tickDelta) * 0.075 * getMotionSpeed() + seed;
+        return raw + 0.11 * Math.sin(raw * 0.37 + seed * 0.7)
+                + 0.045 * Math.sin(raw * 0.91 + seed * 1.4);
+    }
+
+    /** Broad side stroke; the second harmonic makes the pole trace a tall figure-eight. */
     public float getSwingSideAngle(float tickDelta) {
         if (!swinging || getWorld() == null) return 0.0f;
-        double p = getSwingPhase(tickDelta);
-        return (float) (Math.sin(p * 0.71 + 0.35 * Math.sin(p * 0.23)) * 7.5
-                + Math.sin(p * 1.37 + 1.8) * 2.2);
+        double p = getMotionPhase(tickDelta);
+        double seed = getMotionSeed();
+        return (float) (22.0 * Math.sin(p + seed * 0.13)
+                + 8.0 * Math.sin(2.0 * p + 0.8 + seed * 0.31));
     }
 
-    /** Gentle fore/aft pitch layered over the up/down pole stroke. */
+    /** Smaller fore/aft movement keeps the pole from looking like a rigid metronome. */
     public float getSwingDepthAngle(float tickDelta) {
         if (!swinging || getWorld() == null) return 0.0f;
-        double p = getSwingPhase(tickDelta);
-        return (float) (Math.sin(p * 0.93 + 0.6 * Math.sin(p * 0.19 + 1.1)) * 5.5);
+        double p = getMotionPhase(tickDelta);
+        double seed = getMotionSeed();
+        return (float) (11.0 * Math.sin(p + 1.1 + seed * 0.2)
+                + 4.0 * Math.sin(2.0 * p + seed * 0.47));
     }
 
-    /** Irregular axial twist gives the cloth occasional turns without a fixed beat. */
+    /** Limited twist only; no continuous spinning that winds the flag around the pole. */
     public float getPoleRollAngle(float tickDelta) {
         if (!swinging || getWorld() == null) return 0.0f;
-        double p = getSwingPhase(tickDelta);
-        double warped = p + 0.22 * Math.sin(p * 0.31 + 0.4);
-        return (float) Math.toDegrees(warped * 0.92 + Math.sin(warped * 0.63 + 1.7) * 0.26);
-    }
-
-    /**
-     * Main flagpole stroke: broad up/down travel with a deliberately uneven rhythm.
-     * The slow phase modulation prevents a mechanical metronome-like loop.
-     */
-    public float getSwingVerticalOffset(float tickDelta) {
-        if (!swinging || getWorld() == null) return 0.0f;
-        double p = getSwingPhase(tickDelta);
-        double warped = p + 0.24 * Math.sin(p * 0.29 + 0.8)
-                + 0.09 * Math.sin(p * 0.53 + 2.1);
-        return (float) (0.82 * Math.sin(warped)
-                + 0.20 * Math.sin(warped * 1.73 + 0.9)
-                + 0.10 * Math.sin(warped * 0.47 + 2.4));
-    }
-
-    /** Vertical acceleration in blocks/s²; the cloth reacts in the opposite direction by inertia. */
-    public float getSwingVerticalAcceleration(float tickDelta) {
-        if (!swinging || getWorld() == null) return 0.0f;
-        final float hTicks = 0.10f;
-        float before = getSwingVerticalOffset(tickDelta - hTicks);
-        float now = getSwingVerticalOffset(tickDelta);
-        float after = getSwingVerticalOffset(tickDelta + hTicks);
-        double hSeconds = hTicks / 20.0;
-        return (float) ((after - 2.0 * now + before) / (hSeconds * hSeconds));
+        double p = getMotionPhase(tickDelta);
+        double seed = getMotionSeed();
+        return (float) (7.0 * Math.sin(2.0 * p + seed)
+                + 2.5 * Math.sin(3.0 * p + seed * 0.6));
     }
 
     @Override
