@@ -147,7 +147,7 @@ def flag_frame(kind, frame):
     return flutter_cloth_surface(result, kind, frame)
 
 
-for kind, (frame_width, frame_height) in {"flag": (96, 160), "banner": (256, 64)}.items():
+for kind, (frame_width, frame_height) in {"flag": (160, 160), "banner": (256, 64)}.items():
     # Both flag and banner use the same looping animated cloth material.
     frame_count = CLOTH_FRAME_COUNT
     sheet = Image.new("RGBA", (frame_width, frame_height * frame_count))
