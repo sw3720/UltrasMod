@@ -58,7 +58,7 @@ jobs:
               with Image.open(textures / name) as image:
                   assert image.size == (160, 160), f"{name} must be square 160x160, got {image.size}"
           PY
-          sed -i 's/^mod_version=0.3.5$/mod_version=0.4.39/' UltrasMod_Fabric_1.21.4/gradle.properties
+          sed -i 's/^mod_version=0.3.5$/mod_version=0.4.40/' UltrasMod_Fabric_1.21.4/gradle.properties
           test -s UltrasMod_Fabric_1.21.4/src/main/resources/assets/ultrasmod/sounds/megaphone_call.ogg
           test -s UltrasMod_Fabric_1.21.4/src/main/resources/assets/ultrasmod/sounds/drum_hit.ogg
           test -s UltrasMod_Fabric_1.21.4/src/main/resources/assets/ultrasmod/sounds/clapper.ogg
@@ -83,7 +83,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          JAR=build/libs/ultras-mod-0.4.39.jar
+          JAR=build/libs/ultras-mod-0.4.40.jar
           test -s "$JAR"
           jar tf "$JAR" > /tmp/ultrasmod-jar-contents.txt
           grep -q 'assets/ultrasmod/textures/block/flag_cloth.png' /tmp/ultrasmod-jar-contents.txt
@@ -93,7 +93,7 @@ jobs:
           from io import BytesIO
           from zipfile import ZipFile
           from PIL import Image
-          jar = ZipFile("build/libs/ultras-mod-0.4.39.jar")
+          jar = ZipFile("build/libs/ultras-mod-0.4.40.jar")
           for name in (
               "assets/ultrasmod/textures/block/flag_cloth_static.png",
               "assets/ultrasmod/textures/block/flag_cloth_00_static.png",
@@ -137,8 +137,8 @@ jobs:
       - name: Upload JAR
         uses: actions/upload-artifact@v4
         with:
-          name: UltrasMod-Fabric-1.21.4-v0.4.39
-          path: UltrasMod_Fabric_1.21.4/build/libs/ultras-mod-0.4.39.jar
+          name: UltrasMod-Fabric-1.21.4-v0.4.40
+          path: UltrasMod_Fabric_1.21.4/build/libs/ultras-mod-0.4.40.jar
           if-no-files-found: error
           retention-days: 30
 

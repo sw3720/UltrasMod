@@ -36,31 +36,52 @@ public class FlagPoleBlockEntity extends BlockEntity {
         return (getWorld() == null ? 0.0 : getWorld().getTime() + tickDelta) * 0.075;
     }
 
-    /** Side-to-side component of the figure-eight pole-tip path. */
+    /** Small irregular sideways tilt; the main movement is vertical, not a figure-eight. */
     public float getSwingSideAngle(float tickDelta) {
         if (!swinging || getWorld() == null) return 0.0f;
-        return (float) (Math.sin(getSwingPhase(tickDelta)) * 27.0);
+        double p = getSwingPhase(tickDelta);
+        return (float) (Math.sin(p * 0.71 + 0.35 * Math.sin(p * 0.23)) * 7.5
+                + Math.sin(p * 1.37 + 1.8) * 2.2);
     }
 
-    /** Perpendicular component at twice the frequency completes the figure-eight path. */
+    /** Gentle fore/aft pitch layered over the up/down pole stroke. */
     public float getSwingDepthAngle(float tickDelta) {
         if (!swinging || getWorld() == null) return 0.0f;
-        return (float) (Math.sin(getSwingPhase(tickDelta) * 2.0) * 18.0);
+        double p = getSwingPhase(tickDelta);
+        return (float) (Math.sin(p * 0.93 + 0.6 * Math.sin(p * 0.19 + 1.1)) * 5.5);
     }
 
-    /** Continuous axial roll makes the pole turn over and carries the cloth's pinned seam around it. */
+    /** Irregular axial twist gives the cloth occasional turns without a fixed beat. */
     public float getPoleRollAngle(float tickDelta) {
         if (!swinging || getWorld() == null) return 0.0f;
-        // Faster axial roll plus a small oscillation makes the pole turn the cloth over decisively.
-        double phase = getSwingPhase(tickDelta);
-        return (float) Math.toDegrees(phase * 1.65 + Math.sin(phase * 2.0) * 0.34);
+        double p = getSwingPhase(tickDelta);
+        double warped = p + 0.22 * Math.sin(p * 0.31 + 0.4);
+        return (float) Math.toDegrees(warped * 0.92 + Math.sin(warped * 0.63 + 1.7) * 0.26);
     }
 
-    /** Vertical travel synchronized with the second lobe of the figure-eight swing. */
+    /**
+     * Main flagpole stroke: broad up/down travel with a deliberately uneven rhythm.
+     * The slow phase modulation prevents a mechanical metronome-like loop.
+     */
     public float getSwingVerticalOffset(float tickDelta) {
         if (!swinging || getWorld() == null) return 0.0f;
-        // Add a pronounced vertical beat to the sideways figure-eight pole path.
-        return (float) (Math.sin(getSwingPhase(tickDelta) * 2.0 + 0.45) * 0.88);
+        double p = getSwingPhase(tickDelta);
+        double warped = p + 0.24 * Math.sin(p * 0.29 + 0.8)
+                + 0.09 * Math.sin(p * 0.53 + 2.1);
+        return (float) (0.82 * Math.sin(warped)
+                + 0.20 * Math.sin(warped * 1.73 + 0.9)
+                + 0.10 * Math.sin(warped * 0.47 + 2.4));
+    }
+
+    /** Vertical acceleration in blocks/s²; the cloth reacts in the opposite direction by inertia. */
+    public float getSwingVerticalAcceleration(float tickDelta) {
+        if (!swinging || getWorld() == null) return 0.0f;
+        final float hTicks = 0.10f;
+        float before = getSwingVerticalOffset(tickDelta - hTicks);
+        float now = getSwingVerticalOffset(tickDelta);
+        float after = getSwingVerticalOffset(tickDelta + hTicks);
+        double hSeconds = hTicks / 20.0;
+        return (float) ((after - 2.0 * now + before) / (hSeconds * hSeconds));
     }
 
     @Override
