@@ -39,25 +39,28 @@ public class FlagPoleBlockEntity extends BlockEntity {
     /** Side-to-side component of the figure-eight pole-tip path. */
     public float getSwingSideAngle(float tickDelta) {
         if (!swinging || getWorld() == null) return 0.0f;
-        return (float) (Math.sin(getSwingPhase(tickDelta)) * 12.0);
+        return (float) (Math.sin(getSwingPhase(tickDelta)) * 27.0);
     }
 
     /** Perpendicular component at twice the frequency completes the figure-eight path. */
     public float getSwingDepthAngle(float tickDelta) {
         if (!swinging || getWorld() == null) return 0.0f;
-        return (float) (Math.sin(getSwingPhase(tickDelta) * 2.0) * 6.5);
+        return (float) (Math.sin(getSwingPhase(tickDelta) * 2.0) * 18.0);
     }
 
     /** Continuous axial roll makes the pole turn over and carries the cloth's pinned seam around it. */
     public float getPoleRollAngle(float tickDelta) {
         if (!swinging || getWorld() == null) return 0.0f;
-        return (float) Math.toDegrees(getSwingPhase(tickDelta));
+        // Faster axial roll plus a small oscillation makes the pole turn the cloth over decisively.
+        double phase = getSwingPhase(tickDelta);
+        return (float) Math.toDegrees(phase * 1.65 + Math.sin(phase * 2.0) * 0.34);
     }
 
     /** Vertical travel synchronized with the second lobe of the figure-eight swing. */
     public float getSwingVerticalOffset(float tickDelta) {
         if (!swinging || getWorld() == null) return 0.0f;
-        return (float) (Math.sin(getSwingPhase(tickDelta) * 2.0) * 0.42);
+        // Add a pronounced vertical beat to the sideways figure-eight pole path.
+        return (float) (Math.sin(getSwingPhase(tickDelta) * 2.0 + 0.45) * 0.88);
     }
 
     @Override

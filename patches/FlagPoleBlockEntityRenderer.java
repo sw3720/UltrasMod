@@ -155,7 +155,7 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
         private static final float POLE_AXIS_X = 0.41f;
         private static final float POLE_AXIS_Z = 0.50f;
         private static final float ATTACHMENT_RADIUS = 0.09f;
-        private static final float DAMPING = 0.992f;
+        private static final float DAMPING = 0.986f;
 
         private final float[][][] position = new float[GRID][GRID][3];
         private final float[][][] previous = new float[GRID][GRID][3];
@@ -175,28 +175,28 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
 
             for (int x = 0; x < CLOTH_SEGMENTS; x++) {
                 for (int y = 0; y < GRID; y++) {
-                    links.add(new ClothLink(x, y, x + 1, y, dx, 0.92f));
+                    links.add(new ClothLink(x, y, x + 1, y, dx, 0.82f));
                 }
             }
             for (int x = 0; x < GRID; x++) {
                 for (int y = 0; y < CLOTH_SEGMENTS; y++) {
-                    if (x != 0) links.add(new ClothLink(x, y, x, y + 1, dy, 0.92f));
+                    if (x != 0) links.add(new ClothLink(x, y, x, y + 1, dy, 0.82f));
                 }
             }
             for (int x = 0; x < CLOTH_SEGMENTS; x++) {
                 for (int y = 0; y < CLOTH_SEGMENTS; y++) {
-                    links.add(new ClothLink(x, y, x + 1, y + 1, diagonal, 0.72f));
+                    links.add(new ClothLink(x, y, x + 1, y + 1, diagonal, 0.54f));
                     links.add(new ClothLink(x + 1, y, x, y + 1, diagonal, 0.72f));
                 }
             }
             for (int x = 0; x + 2 <= CLOTH_SEGMENTS; x++) {
                 for (int y = 0; y < GRID; y++) {
-                    links.add(new ClothLink(x, y, x + 2, y, dx * 2.0f, 0.28f));
+                    links.add(new ClothLink(x, y, x + 2, y, dx * 2.0f, 0.16f));
                 }
             }
             for (int x = 1; x < GRID; x++) {
                 for (int y = 0; y + 2 <= CLOTH_SEGMENTS; y++) {
-                    links.add(new ClothLink(x, y, x, y + 2, dy * 2.0f, 0.28f));
+                    links.add(new ClothLink(x, y, x, y + 2, dy * 2.0f, 0.16f));
                 }
             }
         }
@@ -249,7 +249,7 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
             float rootX = POLE_AXIS_X + ATTACHMENT_RADIUS * (float) Math.cos(angle);
             float rootZ = POLE_AXIS_Z - ATTACHMENT_RADIUS * (float) Math.sin(angle);
             for (int y = 0; y < GRID; y++) {
-                System.arraycopy(position[0][y], 0, previous[0][y], 0, 3);
+                // Preserve the previous anchor point so its movement gives the cloth momentum.
                 position[0][y][0] = rootX;
                 position[0][y][1] = CLOTH_BOTTOM
                         + FLAG_HEIGHT * (1.0f - y / (float) CLOTH_SEGMENTS);
@@ -275,16 +275,18 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
                     previous[x][y][1] = py;
                     previous[x][y][2] = pz;
 
-                    // A gust acts mainly across the cloth; the varying phase creates travelling folds.
-                    double phase = time * 2.35 - u * 5.2 + v * 1.7;
-                    float windZ = (float) (Math.sin(phase) * 3.6
-                            + Math.cos(time * 0.73 + v * 2.1) * 1.25);
-                    float flutterX = (float) (Math.sin(time * 1.45 + v * 2.4) * 0.65);
-                    float flutterY = (float) (Math.sin(phase * 0.72) * 0.22);
+                    // Strong stadium gusts and snap-back flutter give the free edge real momentum.
+                    double phase = time * 2.9 - u * 5.8 + v * 2.0;
+                    float gust = 0.78f + 0.22f * (float) Math.sin(time * 0.88 + u * 1.9);
+                    float windZ = (float) (Math.sin(phase) * 31.0
+                            + Math.cos(time * 0.81 + v * 2.35) * 13.0) * gust;
+                    float flutterX = (float) (Math.sin(time * 1.85 + v * 2.65) * 7.0);
+                    float flutterY = (float) (Math.sin(phase * 0.76) * 4.8
+                            + Math.cos(time * 2.2 + u * 3.3) * 2.0);
 
                     position[x][y][0] = px + vx + flutterX * u * dtSquared;
-                    position[x][y][1] = py + vy + (-0.8f + flutterY) * dtSquared;
-                    position[x][y][2] = pz + vz + windZ * (0.25f + 0.75f * u) * dtSquared;
+                    position[x][y][1] = py + vy + (-3.4f + flutterY) * dtSquared;
+                    position[x][y][2] = pz + vz + windZ * (0.16f + 0.84f * u) * dtSquared;
                 }
             }
         }
