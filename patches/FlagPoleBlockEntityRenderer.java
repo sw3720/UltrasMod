@@ -94,7 +94,6 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
             }
         }
         matrices.pop();
-        matrices.pop();
     }
 
     /** Cloth is attached to the mast; only its free edge gets wind-driven deformation. */
