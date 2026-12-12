@@ -19,9 +19,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # Preserve the current asset generator: the archived source tree contains an older copy.
+          cp tools/generate_assets.py /tmp/ultrasmod-generate-assets.py
           cat source/source-*.b64 | base64 --decode > /tmp/UltrasMod_source.tar.gz
           tar -tzf /tmp/UltrasMod_source.tar.gz >/dev/null
           tar -xzf /tmp/UltrasMod_source.tar.gz -C .
+          cp /tmp/ultrasmod-generate-assets.py tools/generate_assets.py
           cp patches/SupporterFlagBlock.java UltrasMod_Fabric_1.21.4/src/main/java/kr/ultrasmod/block/SupporterFlagBlock.java
           mkdir -p UltrasMod_Fabric_1.21.4/src/main/java/kr/ultrasmod/block/entity
           cp patches/FlagPoleBlockEntity.java UltrasMod_Fabric_1.21.4/src/main/java/kr/ultrasmod/block/entity/FlagPoleBlockEntity.java
@@ -47,7 +50,15 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq ffmpeg
           python tools/generate_assets.py UltrasMod_Fabric_1.21.4/src/main/resources/assets/ultrasmod/textures
-          sed -i 's/^mod_version=0.3.5$/mod_version=0.4.28/' UltrasMod_Fabric_1.21.4/gradle.properties
+          python - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+          textures = Path("UltrasMod_Fabric_1.21.4/src/main/resources/assets/ultrasmod/textures/block")
+          for name in ("flag_cloth_static.png", "flag_cloth_00_static.png"):
+              with Image.open(textures / name) as image:
+                  assert image.size == (160, 160), f"{name} must be square 160x160, got {image.size}"
+          PY
+          sed -i 's/^mod_version=0.3.5$/mod_version=0.4.29/' UltrasMod_Fabric_1.21.4/gradle.properties
           test -s UltrasMod_Fabric_1.21.4/src/main/resources/assets/ultrasmod/sounds/megaphone_call.ogg
           test -s UltrasMod_Fabric_1.21.4/src/main/resources/assets/ultrasmod/sounds/drum_hit.ogg
           test -s UltrasMod_Fabric_1.21.4/src/main/resources/assets/ultrasmod/sounds/clapper.ogg
@@ -72,12 +83,24 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          JAR=build/libs/ultras-mod-0.4.28.jar
+          JAR=build/libs/ultras-mod-0.4.29.jar
           test -s "$JAR"
           jar tf "$JAR" > /tmp/ultrasmod-jar-contents.txt
           grep -q 'assets/ultrasmod/textures/block/flag_cloth.png' /tmp/ultrasmod-jar-contents.txt
           grep -q 'assets/ultrasmod/textures/block/flag_cloth_00.png' /tmp/ultrasmod-jar-contents.txt
           grep -q 'assets/ultrasmod/textures/block/flag_cloth_00_static.png' /tmp/ultrasmod-jar-contents.txt
+          python - <<'PY'
+          from io import BytesIO
+          from zipfile import ZipFile
+          from PIL import Image
+          jar = ZipFile("build/libs/ultras-mod-0.4.29.jar")
+          for name in (
+              "assets/ultrasmod/textures/block/flag_cloth_static.png",
+              "assets/ultrasmod/textures/block/flag_cloth_00_static.png",
+          ):
+              with Image.open(BytesIO(jar.read(name))) as image:
+                  assert image.size == (160, 160), f"{name} must be square 160x160, got {image.size}"
+          PY
           grep -q 'assets/ultrasmod/textures/block/banner_cloth_00_static.png' /tmp/ultrasmod-jar-contents.txt
           grep -q 'assets/ultrasmod/textures/block/banner_cloth_00.png' /tmp/ultrasmod-jar-contents.txt
           grep -q 'assets/ultrasmod/blockstates/supporter_flag.json' /tmp/ultrasmod-jar-contents.txt
@@ -114,8 +137,8 @@ jobs:
       - name: Upload JAR
         uses: actions/upload-artifact@v4
         with:
-          name: UltrasMod-Fabric-1.21.4-v0.4.28
-          path: UltrasMod_Fabric_1.21.4/build/libs/ultras-mod-0.4.28.jar
+          name: UltrasMod-Fabric-1.21.4-v0.4.29
+          path: UltrasMod_Fabric_1.21.4/build/libs/ultras-mod-0.4.29.jar
           if-no-files-found: error
           retention-days: 30
 
