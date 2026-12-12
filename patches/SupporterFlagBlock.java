@@ -24,8 +24,6 @@ public class SupporterFlagBlock extends Block implements BlockEntityProvider {
     public static final IntProperty PART = IntProperty.of("part", 0, 35);
     public static final IntProperty DESIGN = IntProperty.of("design", 0, 63);
 
-    private static final int FLAG_WIDTH = 3;
-    private static final int FLAG_HEIGHT = 5;
 
     public enum MotionToggleResult {
         STARTED, STOPPED, INVALID

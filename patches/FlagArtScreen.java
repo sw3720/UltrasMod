@@ -221,10 +221,16 @@ public class FlagArtScreen extends Screen {
         try {
             BufferedImage image = ImageIO.read(saved.toFile());
             if (image == null) return;
+            // Saved textures are 16 vertically stacked animation frames; read only frame zero.
+            int sourceFrameHeight = image.getHeight() >= CLOTH_FRAME_COUNT
+                    && image.getHeight() % CLOTH_FRAME_COUNT == 0
+                    ? image.getHeight() / CLOTH_FRAME_COUNT : image.getHeight();
+            sourceFrameHeight = Math.min(sourceFrameHeight, image.getHeight());
             BufferedImage scaled = new BufferedImage(canvasWidth, canvasHeight, BufferedImage.TYPE_INT_ARGB);
             Graphics2D graphics = scaled.createGraphics();
             graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-            graphics.drawImage(image, 0, 0, canvasWidth, canvasHeight, null);
+            graphics.drawImage(image, 0, 0, canvasWidth, canvasHeight,
+                    0, 0, image.getWidth(), sourceFrameHeight, null);
             graphics.dispose();
             for (int y = 0; y < canvasHeight; y++)
                 for (int x = 0; x < canvasWidth; x++) pixels[y][x] = scaled.getRGB(x, y);
