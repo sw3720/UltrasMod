@@ -71,8 +71,9 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
                 entity, ignored -> new ClothSimulation());
         simulation.update(time / 20.0, rollAngle);
 
-        // Common transform follows the pole's figure-eight movement.
+        // The complete pole-and-cloth assembly also rises and falls with the figure-eight.
         matrices.push();
+        matrices.translate(0.0, entity.getSwingVerticalOffset(tickDelta), 0.0);
         matrices.translate(PIVOT_X, 0.0, PIVOT_Z);
         matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(yaw));
         matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(entity.getSwingDepthAngle(tickDelta)));

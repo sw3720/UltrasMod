@@ -58,18 +58,17 @@ public class SupporterCanvasItem extends BlockItem {
         Direction facing = context.getHorizontalPlayerFacing().getOpposite();
         Direction across = facing.rotateYCounterclockwise();
 
-        // Check clearance for the full pole (8 blocks) and the square cloth.
-        int clearanceWidth = isLargeFlag ? width + 1 : width;
-        int clearanceHeight = isLargeFlag ? 8 : height;
-        for (int row = 0; row < clearanceHeight; row++) {
-            for (int column = 0; column < clearanceWidth; column++) {
-                BlockPos pos = anchor.offset(across, column).up(clearanceHeight - 1 - row);
-                if (!world.getBlockState(pos).isReplaceable()) {
-                    if (context.getPlayer() != null) context.getPlayer().sendMessage(
-                            Text.literal(isLargeFlag
-                                    ? "긴 깃대와 5×5 깃발이 놓일 공간을 비워 주세요."
-                                    : "걸개가 설치될 12×3 공간을 비워 주세요."), false);
-                    return ActionResult.FAIL;
+        // A flag is a single invisible anchor with an external renderer, so nearby blocks
+        // do not need to be cleared. Banners still occupy a real 12×3 block canvas.
+        if (!isLargeFlag) {
+            for (int row = 0; row < height; row++) {
+                for (int column = 0; column < width; column++) {
+                    BlockPos pos = anchor.offset(across, column).up(height - 1 - row);
+                    if (!world.getBlockState(pos).isReplaceable()) {
+                        if (context.getPlayer() != null) context.getPlayer().sendMessage(
+                                Text.literal("걸개가 설치될 12×3 공간을 비워 주세요."), false);
+                        return ActionResult.FAIL;
+                    }
                 }
             }
         }

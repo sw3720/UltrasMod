@@ -54,6 +54,12 @@ public class FlagPoleBlockEntity extends BlockEntity {
         return (float) Math.toDegrees(getSwingPhase(tickDelta));
     }
 
+    /** Vertical travel synchronized with the second lobe of the figure-eight swing. */
+    public float getSwingVerticalOffset(float tickDelta) {
+        if (!swinging || getWorld() == null) return 0.0f;
+        return (float) (Math.sin(getSwingPhase(tickDelta) * 2.0) * 0.42);
+    }
+
     @Override
     protected void writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
         super.writeNbt(nbt, registries);
