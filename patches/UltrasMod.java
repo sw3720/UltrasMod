@@ -67,11 +67,12 @@ public class UltrasMod implements ModInitializer {
 
     private static final int CHEER_JUMP = 0;
     private static final int CHEER_SYNC_JUMP = 1;
-    private static final int CHEER_CLAP_2 = 2;
-    private static final int CHEER_CLAP_3 = 3;
-    private static final int CHEER_CLAP_4 = 4;
-    private static final int CHEER_HANDS = 5;
-    private static final int CHEER_MIXED = 6;
+    private static final int CHEER_SYNC_JUMP_HIGH = 2;
+    private static final int CHEER_CLAP_2 = 3;
+    private static final int CHEER_CLAP_3 = 4;
+    private static final int CHEER_CLAP_4 = 5;
+    private static final int CHEER_HANDS = 6;
+    private static final int CHEER_MIXED = 7;
 
     private static final class CheerState {
         private final ArmorStandEntity stand;
@@ -269,6 +270,7 @@ public class UltrasMod implements ModInitializer {
         stand.removeCommandTag("ultrasmod_clap");
         stand.removeCommandTag("ultrasmod_hands");
         stand.removeCommandTag("ultrasmod_sync_jump");
+        stand.removeCommandTag("ultrasmod_sync_jump_high");
         stand.removeCommandTag("ultrasmod_clap3");
         stand.removeCommandTag("ultrasmod_clap4");
         stand.removeCommandTag("ultrasmod_mixed");
@@ -279,6 +281,7 @@ public class UltrasMod implements ModInitializer {
             case CHEER_CLAP_2 -> stand.addCommandTag("ultrasmod_clap");
             case CHEER_HANDS -> stand.addCommandTag("ultrasmod_hands");
             case CHEER_SYNC_JUMP -> stand.addCommandTag("ultrasmod_sync_jump");
+            case CHEER_SYNC_JUMP_HIGH -> stand.addCommandTag("ultrasmod_sync_jump_high");
             case CHEER_CLAP_3 -> stand.addCommandTag("ultrasmod_clap3");
             case CHEER_CLAP_4 -> stand.addCommandTag("ultrasmod_clap4");
             case CHEER_MIXED -> stand.addCommandTag("ultrasmod_mixed");
@@ -348,6 +351,7 @@ public class UltrasMod implements ModInitializer {
             switch (state.mode) {
                 case CHEER_JUMP -> applyJumpPose(state, stand, time, true);
                 case CHEER_SYNC_JUMP -> applySyncJumpPose(state, stand, time);
+                case CHEER_SYNC_JUMP_HIGH -> applySyncJumpHighPose(state, stand, time);
                 case CHEER_CLAP_2 -> {
                     setStandY(state, stand, state.baseY);
                     applyClapPose(state, stand, time, 2);
@@ -434,6 +438,19 @@ public class UltrasMod implements ModInitializer {
         setArmPose(state, stand,
                 -8.0f, 0.0f, -142.0f,
                 -8.0f, 0.0f, 142.0f);
+    }
+
+    /** High synchronized hop: same height curve as staggered jumping, but one shared phase. */
+    private static void applySyncJumpHighPose(CheerState state, ArmorStandEntity stand, long time) {
+        long jumpPhase = Math.floorMod(time, JUMP_CYCLE_TICKS);
+        double jumpHeight = Math.max(0.0,
+                0.42 * jumpPhase - 0.04 * jumpPhase * jumpPhase);
+        setStandY(state, stand, state.baseY + jumpHeight);
+
+        float lift = (float) (150.0 + 10.0 * Math.sin(time * 0.38));
+        setArmPose(state, stand,
+                -8.0f, 0.0f, -lift,
+                -8.0f, 0.0f, lift);
     }
 
     private static void applyJumpPose(CheerState state, ArmorStandEntity stand,

@@ -26,13 +26,14 @@ public class SupporterMegaphoneItem extends Item {
     private static final double MIN_VIEW_DOT = 0.70;
     private static final int JUMP = 0;
     private static final int SYNC_JUMP = 1;
-    private static final int CLAP_2 = 2;
-    private static final int CLAP_3 = 3;
-    private static final int CLAP_4 = 4;
-    private static final int HANDS = 5;
-    private static final int MIXED = 6;
+    private static final int SYNC_JUMP_HIGH = 2;
+    private static final int CLAP_2 = 3;
+    private static final int CLAP_3 = 4;
+    private static final int CLAP_4 = 5;
+    private static final int HANDS = 6;
+    private static final int MIXED = 7;
     private static final String[] MODE_NAMES = {
-            "엇박 점핑", "정박 점핑", "2박 박수",
+            "엇박 점핑", "정박 점핑", "높은 정박 점핑", "2박 박수",
             "3박 박수", "4박 박수", "오른팔 응원", "혼합 응원"
     };
 
@@ -84,6 +85,7 @@ public class SupporterMegaphoneItem extends Item {
         if (stand.getCommandTags().contains("ultrasmod_jump")) return JUMP;
         if (stand.getCommandTags().contains("ultrasmod_clap")) return CLAP_2;
         if (stand.getCommandTags().contains("ultrasmod_hands")) return HANDS;
+        if (stand.getCommandTags().contains("ultrasmod_sync_jump_high")) return SYNC_JUMP_HIGH;
         if (stand.getCommandTags().contains("ultrasmod_sync_jump")) return SYNC_JUMP;
         if (stand.getCommandTags().contains("ultrasmod_clap3")) return CLAP_3;
         if (stand.getCommandTags().contains("ultrasmod_clap4")) return CLAP_4;
