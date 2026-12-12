@@ -81,6 +81,11 @@ public class UltrasMod implements ModInitializer {
         private final int mixedRole;
         private int mode;
 
+        // Cached values prevent redundant tracked-data and entity-position updates.
+        private double lastY = Double.NaN;
+        private float leftPitch = Float.NaN, leftYaw = Float.NaN, leftRoll = Float.NaN;
+        private float rightPitch = Float.NaN, rightYaw = Float.NaN, rightRoll = Float.NaN;
+
         private CheerState(ArmorStandEntity stand, double baseY, int mode, long jumpPhaseOffset) {
             this.stand = stand;
             this.baseY = baseY;
@@ -89,6 +94,9 @@ public class UltrasMod implements ModInitializer {
             this.mixedRole = Math.floorMod(stand.getUuid().hashCode(), 20);
         }
     }
+
+    // 10 animation updates per second instead of 20; vanilla interpolation smooths the movement.
+    private static final long ANIMATION_UPDATE_INTERVAL = 2L;
 
     private static final long JUMP_CYCLE_TICKS = 14L;
 
@@ -241,17 +249,17 @@ public class UltrasMod implements ModInitializer {
      * from elapsed ticks, so no accumulated velocity can make it drift upward.
      */
     public static void setCheeringMode(ServerWorld world, ArmorStandEntity stand, int mode) {
-        Map<UUID, CheerState> active = ACTIVE_SUPPORTERS.computeIfAbsent(world, key -> new java.util.HashMap<>());
+        Map<UUID, CheerState> active =
+                ACTIVE_SUPPORTERS.computeIfAbsent(world, key -> new java.util.HashMap<>());
         CheerState state = active.get(stand.getUuid());
 
         if (state == null) {
             // Recover legacy v0.4.9 stands that may have been left floating above their installation point.
             double baseY = stand.getCommandTags().contains("ultrasmod_jump")
                     ? findGroundPosition(world, stand) : stand.getY();
-            // Give each placed stand its own stable phase so a crowd does not jump together.
-            long jumpPhaseOffset = Math.floorMod((long) stand.getUuid().hashCode(), JUMP_CYCLE_TICKS);
+            long jumpPhaseOffset = Math.floorMod(
+                    (long) stand.getUuid().hashCode(), JUMP_CYCLE_TICKS);
             state = new CheerState(stand, baseY, mode, jumpPhaseOffset);
-            active.put(stand.getUuid(), state);
         } else {
             state.mode = mode;
         }
@@ -277,14 +285,30 @@ public class UltrasMod implements ModInitializer {
             default -> throw new IllegalArgumentException("Unknown cheer mode " + mode);
         }
 
-        // Every supporter uses explicit poses; gravity and residual velocity never affect timing.
+        // Invariant entity settings are changed only when a player selects a mode, never per tick.
         stand.setShowArms(true);
         stand.setNoGravity(true);
-        stand.setVelocity(0.0, 0.0, 0.0);
-        stand.setPosition(stand.getX(), state.baseY, stand.getZ());
+        if (stand.getVelocity().lengthSquared() > 1.0E-8) {
+            stand.setVelocity(0.0, 0.0, 0.0);
+        }
+        setStandY(state, stand, state.baseY);
 
-        stand.equipStack(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
-        stand.equipStack(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
+        if (!stand.getEquippedStack(EquipmentSlot.MAINHAND).isEmpty()) {
+            stand.equipStack(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+        }
+        if (!stand.getEquippedStack(EquipmentSlot.OFFHAND).isEmpty()) {
+            stand.equipStack(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
+        }
+
+        if (mode == CHEER_MIXED && state.mixedRole < 5) {
+            // The 25% idle group is static and is deliberately not ticked.
+            setArmPose(state, stand, -10.0f, 0.0f, -10.0f, -10.0f, 0.0f, 10.0f);
+            active.remove(stand.getUuid());
+        } else {
+            active.put(stand.getUuid(), state);
+        }
+
+        if (active.isEmpty()) ACTIVE_SUPPORTERS.remove(world);
     }
 
     private static double findGroundPosition(ServerWorld world, ArmorStandEntity stand) {
@@ -304,48 +328,55 @@ public class UltrasMod implements ModInitializer {
         Map<UUID, CheerState> active = ACTIVE_SUPPORTERS.get(world);
         if (active == null || active.isEmpty()) return;
 
-        // A shared clock keeps animation smooth, while each stand applies its own
-        // stable phase offset to create staggered, out-of-sync jumping.
         long time = world.getTime();
+        if (Math.floorMod(time, ANIMATION_UPDATE_INTERVAL) != 0L) return;
+
+        // Shared values are calculated once per world, not once per supporter.
         float handWave = (float) Math.sin(time * 0.72);
 
-        var iterator = active.entrySet().iterator();
+        var iterator = active.values().iterator();
         while (iterator.hasNext()) {
-            CheerState state = iterator.next().getValue();
+            CheerState state = iterator.next();
             ArmorStandEntity stand = state.stand;
             if (stand.isRemoved() || stand.getWorld() != world) {
                 iterator.remove();
                 continue;
             }
 
-            stand.setShowArms(true);
-            stand.setNoGravity(true);
-            if (stand.getVelocity().lengthSquared() != 0.0) {
-                stand.setVelocity(0.0, 0.0, 0.0);
-            }
-
+            // NoGravity, show-arms, and velocity are invariant after mode selection.
+            // Re-applying them here caused needless work for every active stand every tick.
             switch (state.mode) {
                 case CHEER_JUMP -> applyJumpPose(state, stand, time, true);
                 case CHEER_SYNC_JUMP -> applySyncJumpPose(state, stand, time);
-                case CHEER_CLAP_2 -> { stand.setPosition(stand.getX(), state.baseY, stand.getZ()); applyClapPose(stand, time, 2); }
-                case CHEER_CLAP_3 -> { stand.setPosition(stand.getX(), state.baseY, stand.getZ()); applyClapPose(stand, time, 3); }
-                case CHEER_CLAP_4 -> { stand.setPosition(stand.getX(), state.baseY, stand.getZ()); applyClapPose(stand, time, 4); }
-                case CHEER_HANDS -> applyRightArmPose(stand, state.baseY, handWave);
+                case CHEER_CLAP_2 -> {
+                    setStandY(state, stand, state.baseY);
+                    applyClapPose(state, stand, time, 2);
+                }
+                case CHEER_CLAP_3 -> {
+                    setStandY(state, stand, state.baseY);
+                    applyClapPose(state, stand, time, 3);
+                }
+                case CHEER_CLAP_4 -> {
+                    setStandY(state, stand, state.baseY);
+                    applyClapPose(state, stand, time, 4);
+                }
+                case CHEER_HANDS -> applyRightArmPose(state, stand, handWave);
                 case CHEER_MIXED -> {
                     switch (state.mixedRole) {
                         case 0, 1, 2, 3, 4 -> {
-                            // 25% stay still.
-                            stand.setPosition(stand.getX(), state.baseY, stand.getZ());
-                            stand.setLeftArmRotation(new EulerAngle(-10.0f, 0.0f, -10.0f));
-                            stand.setRightArmRotation(new EulerAngle(-10.0f, 0.0f, 10.0f));
+                            setStandY(state, stand, state.baseY);
+                            setArmPose(state, stand,
+                                    -10.0f, 0.0f, -10.0f,
+                                    -10.0f, 0.0f, 10.0f);
+                            iterator.remove();
                         }
                         case 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17 ->
                                 applySyncJumpPose(state, stand, time);
-                        default -> applyRightArmPose(stand, state.baseY, handWave);
+                        default -> applyRightArmPose(state, stand, handWave);
                     }
                 }
                 default -> {
-                    stand.setPosition(stand.getX(), state.baseY, stand.getZ());
+                    setStandY(state, stand, state.baseY);
                     iterator.remove();
                 }
             }
@@ -353,45 +384,74 @@ public class UltrasMod implements ModInitializer {
         if (active.isEmpty()) ACTIVE_SUPPORTERS.remove(world);
     }
 
-    private static void applyRightArmPose(ArmorStandEntity stand, double baseY, float wave) {
-        stand.setPosition(stand.getX(), baseY, stand.getZ());
-        stand.setLeftArmRotation(new EulerAngle(-10.0f, 0.0f, -10.0f));
-
-        // Faster, clearer right-arm waving than the previous animation.
-        float yaw = wave * 28.0f;
-        float roll = 150.0f + wave * 16.0f;
-        stand.setRightArmRotation(new EulerAngle(-8.0f, -yaw, roll));
+    /** Writes an entity position only when its target height actually changed. */
+    private static void setStandY(CheerState state, ArmorStandEntity stand, double targetY) {
+        if (Math.abs(stand.getY() - targetY) > 1.0E-4) {
+            stand.setPosition(stand.getX(), targetY, stand.getZ());
+        }
+        state.lastY = targetY;
     }
 
-    /** Synchronized terrace-style bounce with a clearer, higher lift. */
+    /** Writes each tracked arm pose only when the requested angles changed. */
+    private static void setArmPose(CheerState state, ArmorStandEntity stand,
+                                   float leftPitch, float leftYaw, float leftRoll,
+                                   float rightPitch, float rightYaw, float rightRoll) {
+        if (Float.isNaN(state.leftPitch)
+                || Math.abs(state.leftPitch - leftPitch) > 0.25f
+                || Math.abs(state.leftYaw - leftYaw) > 0.25f
+                || Math.abs(state.leftRoll - leftRoll) > 0.25f) {
+            stand.setLeftArmRotation(new EulerAngle(leftPitch, leftYaw, leftRoll));
+            state.leftPitch = leftPitch;
+            state.leftYaw = leftYaw;
+            state.leftRoll = leftRoll;
+        }
+        if (Float.isNaN(state.rightPitch)
+                || Math.abs(state.rightPitch - rightPitch) > 0.25f
+                || Math.abs(state.rightYaw - rightYaw) > 0.25f
+                || Math.abs(state.rightRoll - rightRoll) > 0.25f) {
+            stand.setRightArmRotation(new EulerAngle(rightPitch, rightYaw, rightRoll));
+            state.rightPitch = rightPitch;
+            state.rightYaw = rightYaw;
+            state.rightRoll = rightRoll;
+        }
+    }
+
+    private static void applyRightArmPose(CheerState state, ArmorStandEntity stand, float wave) {
+        setStandY(state, stand, state.baseY);
+        float yaw = wave * 28.0f;
+        float roll = 150.0f + wave * 16.0f;
+        setArmPose(state, stand,
+                -10.0f, 0.0f, -10.0f,
+                -8.0f, -yaw, roll);
+    }
+
+    /** Synchronized terrace-style bounce with no added idle pause. */
     private static void applySyncJumpPose(CheerState state, ArmorStandEntity stand, long time) {
-        // One continuous synchronized hop every 8 ticks; peak height is 0.38 blocks.
-        // The parabola reaches zero at both ends, with no added pause between jumps.
         long phase = Math.floorMod(time, 8L);
         double t = phase / 7.0;
         double hop = 4.0 * 0.38 * t * (1.0 - t);
-        stand.setPosition(stand.getX(), state.baseY + hop, stand.getZ());
-
-        stand.setLeftArmRotation(new EulerAngle(-8.0f, 0.0f, -142.0f));
-        stand.setRightArmRotation(new EulerAngle(-8.0f, 0.0f, 142.0f));
+        setStandY(state, stand, state.baseY + hop);
+        setArmPose(state, stand,
+                -8.0f, 0.0f, -142.0f,
+                -8.0f, 0.0f, 142.0f);
     }
 
     private static void applyJumpPose(CheerState state, ArmorStandEntity stand,
-                                       long time, boolean staggered) {
+                                      long time, boolean staggered) {
         long offset = staggered ? state.jumpPhaseOffset : 0L;
         long jumpPhase = Math.floorMod(time + offset, JUMP_CYCLE_TICKS);
         double jumpHeight = Math.max(0.0,
                 0.42 * jumpPhase - 0.04 * jumpPhase * jumpPhase);
-        stand.setPosition(stand.getX(), state.baseY + jumpHeight, stand.getZ());
+        setStandY(state, stand, state.baseY + jumpHeight);
 
         float lift = (float) (150.0 + 10.0 * Math.sin(time * 0.38));
-        stand.setLeftArmRotation(new EulerAngle(-8.0f, 0.0f, -lift));
-        stand.setRightArmRotation(new EulerAngle(-8.0f, 0.0f, lift));
+        setArmPose(state, stand,
+                -8.0f, 0.0f, -lift,
+                -8.0f, 0.0f, lift);
     }
 
     /** 2/3/4-beat clapping with both arms kept raised above the head throughout. */
-    private static void applyClapPose(ArmorStandEntity stand, long time, int beats) {
-        // The caller keeps the stand on its recorded baseline.
+    private static void applyClapPose(CheerState state, ArmorStandEntity stand, long time, int beats) {
         long ticksPerBeat = 10L;
         long barPosition = Math.floorMod(time, ticksPerBeat * beats);
         long beatPosition = barPosition % ticksPerBeat;
@@ -405,12 +465,12 @@ public class UltrasMod implements ModInitializer {
             pulse = 0.0f;
         }
 
-        // Keep the arms in a raised V throughout the whole bar; only bring them
-        // slightly inward on each beat so the clapping motion stays above the head.
         float spread = 28.0f - pulse * 22.0f;
-        stand.setLeftArmRotation(new EulerAngle(-8.0f, spread, -150.0f));
-        stand.setRightArmRotation(new EulerAngle(-8.0f, -spread, 150.0f));
+        setArmPose(state, stand,
+                -8.0f, spread, -150.0f,
+                -8.0f, -spread, 150.0f);
     }
+
 
     @Override
     public void onInitialize() {
