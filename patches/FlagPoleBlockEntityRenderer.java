@@ -213,18 +213,17 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
         }
 
         private void initialize(double time, float rollDegrees, float poleAcceleration) {
-            float angle = (float) Math.toRadians(rollDegrees);
-            float directionX = (float) Math.cos(angle);
-            float directionZ = -(float) Math.sin(angle);
+            // Mesh coordinates are local to the pole. The shared render matrix applies
+            // the pole's axial twist once, keeping the pinned seam from double-rotating.
+            float rootX = POLE_AXIS_X + ATTACHMENT_RADIUS;
+            float rootZ = POLE_AXIS_Z;
             for (int x = 0; x < GRID; x++) {
                 float u = x / (float) CLOTH_SEGMENTS;
                 for (int y = 0; y < GRID; y++) {
                     float v = y / (float) CLOTH_SEGMENTS;
-                    float rootX = POLE_AXIS_X + ATTACHMENT_RADIUS * directionX;
-                    float rootZ = POLE_AXIS_Z + ATTACHMENT_RADIUS * directionZ;
-                    position[x][y][0] = rootX + u * FLAG_WIDTH * directionX;
+                    position[x][y][0] = rootX + u * FLAG_WIDTH;
                     position[x][y][1] = CLOTH_BOTTOM + FLAG_HEIGHT * (1.0f - v);
-                    position[x][y][2] = rootZ + u * FLAG_WIDTH * directionZ;
+                    position[x][y][2] = rootZ;
                     System.arraycopy(position[x][y], 0, previous[x][y], 0, 3);
                 }
             }
@@ -248,7 +247,7 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
                 float alpha = (step + 1.0f) / steps;
                 float stepRoll = lastRoll + (rollDegrees - lastRoll) * alpha;
                 double stepTime = lastTime + elapsed * alpha;
-                movePinnedEdge(stepRoll);
+                movePinnedEdge();
                 float stepAcceleration = lastPoleAcceleration
                         + (poleAcceleration - lastPoleAcceleration) * alpha;
                 integrate(dt, stepTime, stepAcceleration);
@@ -259,7 +258,7 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
             lastPoleAcceleration = poleAcceleration;
         }
 
-        private void movePinnedEdge(float rollDegrees) {
+        private void movePinnedEdge() {
             // The shared matrix rotates this seam together with the pole; keep it fixed in pole space.
             float rootX = POLE_AXIS_X + ATTACHMENT_RADIUS;
             for (int y = 0; y < GRID; y++) {
