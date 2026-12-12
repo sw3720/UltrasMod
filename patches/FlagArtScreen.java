@@ -44,7 +44,7 @@ public class FlagArtScreen extends Screen {
         super(Text.literal(banner ? "응원 걸개 그림판" : "응원 깃발 그림판"));
         this.banner = banner;
         this.designId = designId;
-        this.canvasWidth = (banner ? 12 : 3) * PIXELS_PER_BLOCK;
+        this.canvasWidth = (banner ? 12 : 5) * PIXELS_PER_BLOCK;
         this.canvasHeight = (banner ? 3 : 5) * PIXELS_PER_BLOCK;
         this.pixels = new int[canvasHeight][canvasWidth];
         for (int y = 0; y < canvasHeight; y++) java.util.Arrays.fill(pixels[y], COLORS[0]);
@@ -98,7 +98,7 @@ public class FlagArtScreen extends Screen {
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         renderBackground(context, mouseX, mouseY, delta);
-        String ratio = banner ? "12×3 블록 · 96×24 도트" : "3×5 블록 · 24×40 도트";
+        String ratio = banner ? "12×3 블록 · 96×24 도트" : "5×5 블록 · 40×40 도트";
         context.drawCenteredTextWithShadow(textRenderer, title, width / 2, 17, 0xFFFFFF);
         context.drawCenteredTextWithShadow(textRenderer, ratio + " · 개별 디자인 " + (designId + 1) + "/64",
                 width / 2, 31, 0xD0D0D0);
@@ -220,9 +220,14 @@ public class FlagArtScreen extends Screen {
         if (!Files.isRegularFile(saved)) return;
         try {
             BufferedImage image = ImageIO.read(saved.toFile());
-            if (image == null || image.getWidth() != canvasWidth || image.getHeight() < canvasHeight) return;
+            if (image == null) return;
+            BufferedImage scaled = new BufferedImage(canvasWidth, canvasHeight, BufferedImage.TYPE_INT_ARGB);
+            Graphics2D graphics = scaled.createGraphics();
+            graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            graphics.drawImage(image, 0, 0, canvasWidth, canvasHeight, null);
+            graphics.dispose();
             for (int y = 0; y < canvasHeight; y++)
-                for (int x = 0; x < canvasWidth; x++) pixels[y][x] = image.getRGB(x, y);
+                for (int x = 0; x < canvasWidth; x++) pixels[y][x] = scaled.getRGB(x, y);
         } catch (IOException ignored) { }
     }
 

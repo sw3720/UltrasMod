@@ -77,7 +77,7 @@ def flutter_cloth_surface(source, kind, frame):
 
 def flag_frame(kind, frame):
     # Each frame is shaped like its installed multi-block canvas.
-    w, h = (96, 160) if kind == "flag" else (256, 64)
+    w, h = (160, 160) if kind == "flag" else (256, 64)
     img = Image.new("RGBA", (w, h), (0, 0, 0, 255))
     px = img.load()
     phase = frame * (2.0 * math.pi / CLOTH_FRAME_COUNT)
@@ -540,7 +540,7 @@ def write_canvas_models(block_name, texture_name, width, height):
         json.dumps(item_model, indent=2) + "\n", encoding="utf-8"
     )
 
-write_canvas_models("supporter_flag", "flag_cloth", 3, 5)
+write_canvas_models("supporter_flag", "flag_cloth", 5, 5)
 write_canvas_models("supporter_banner", "banner_cloth", 12, 3)
 
 # Clean up old spawn-egg item models and obsolete zombie texture.

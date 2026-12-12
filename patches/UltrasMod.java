@@ -96,7 +96,7 @@ public class UltrasMod implements ModInitializer {
     public static final Block SUPPORTER_FLAG_BLOCK = registerCanvasBlock("supporter_flag",
             new SupporterFlagBlock(AbstractBlock.Settings.copy(Blocks.WHITE_WOOL)
                     .registryKey(RegistryKey.of(RegistryKeys.BLOCK, id("supporter_flag")))
-                    .strength(0.7f).nonOpaque().noCollision()), 3, 5);
+                    .strength(0.7f).nonOpaque().noCollision()), 5, 5);
     public static final Block SUPPORTER_BANNER_BLOCK = registerCanvasBlock("supporter_banner",
             new SupporterFlagBlock(AbstractBlock.Settings.copy(Blocks.WHITE_WOOL)
                     .registryKey(RegistryKey.of(RegistryKeys.BLOCK, id("supporter_banner")))

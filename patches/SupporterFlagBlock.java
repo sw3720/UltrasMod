@@ -54,6 +54,10 @@ public class SupporterFlagBlock extends Block implements BlockEntityProvider {
 
     @Override
     public VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
+        if (this == UltrasMod.SUPPORTER_FLAG_BLOCK) {
+            // The only flag block is the planted foot, making the controller easy to use.
+            return VoxelShapes.cuboid(0.20, 0.0, 0.29, 0.62, 0.14, 0.71);
+        }
         return switch (state.get(FACING)) {
             case NORTH -> VoxelShapes.cuboid(0.0, 0.0, 0.9375, 1.0, 1.0, 1.0);
             case SOUTH -> VoxelShapes.cuboid(0.0, 0.0, 0.0, 1.0, 1.0, 0.0625);
@@ -68,46 +72,18 @@ public class SupporterFlagBlock extends Block implements BlockEntityProvider {
         return VoxelShapes.empty();
     }
 
-    /** Toggle the complete pole-and-cloth assembly around the planted floor pivot. */
+    /** Toggle the complete single-block flag assembly around its planted base. */
     public MotionToggleResult toggleMotion(World world, BlockPos clickedPos) {
         BlockState clicked = world.getBlockState(clickedPos);
-        if (!clicked.isOf(UltrasMod.SUPPORTER_FLAG_BLOCK)) return MotionToggleResult.INVALID;
-
-        int part = clicked.get(PART);
-        if (part >= FLAG_WIDTH * FLAG_HEIGHT) return MotionToggleResult.INVALID;
-
-        int row = part / FLAG_WIDTH;
-        int column = part % FLAG_WIDTH;
-        Direction facing = clicked.get(FACING);
-        Direction across = facing.rotateYCounterclockwise();
-        BlockPos topLeft = clickedPos.offset(across, -column).up(row);
-        int design = clicked.get(DESIGN);
-
-        if (!isCompleteFlag(world, topLeft, facing, design)) return MotionToggleResult.INVALID;
-        if (!(world.getBlockEntity(topLeft) instanceof FlagPoleBlockEntity anchor)) {
+        if (!clicked.isOf(UltrasMod.SUPPORTER_FLAG_BLOCK)
+                || clicked.get(PART) != 0) {
             return MotionToggleResult.INVALID;
         }
-
+        if (!(world.getBlockEntity(clickedPos) instanceof FlagPoleBlockEntity anchor)) {
+            return MotionToggleResult.INVALID;
+        }
         return anchor.toggleSwinging()
                 ? MotionToggleResult.STARTED
                 : MotionToggleResult.STOPPED;
-    }
-
-    private boolean isCompleteFlag(World world, BlockPos topLeft, Direction facing, int design) {
-        Direction across = facing.rotateYCounterclockwise();
-        for (int row = 0; row < FLAG_HEIGHT; row++) {
-            for (int column = 0; column < FLAG_WIDTH; column++) {
-                BlockPos piecePos = topLeft.offset(across, column).down(row);
-                BlockState piece = world.getBlockState(piecePos);
-                int expectedPart = row * FLAG_WIDTH + column;
-                if (!piece.isOf(UltrasMod.SUPPORTER_FLAG_BLOCK)
-                        || piece.get(PART) != expectedPart
-                        || piece.get(DESIGN) != design
-                        || piece.get(FACING) != facing) {
-                    return false;
-                }
-            }
-        }
-        return true;
     }
 }

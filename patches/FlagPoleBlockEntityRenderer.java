@@ -19,7 +19,7 @@ import net.minecraft.util.math.RotationAxis;
  * The entire pole+flag group swings around its planted base; the fabric also ripples.
  */
 public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPoleBlockEntity> {
-    private static final int FLAG_WIDTH = 3;
+    private static final int FLAG_WIDTH = 5;
     private static final int FLAG_HEIGHT = 5;
     private static final int SEGMENTS_X = 24;
     private static final int SEGMENTS_Y = 40;
@@ -60,10 +60,10 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
                 : entity.getWorld().getTime() + tickDelta;
 
         matrices.push();
-        // PART=0 is at the top of the 3×5 placeholder grid, four blocks above the floor.
-        matrices.translate(PIVOT_X, -4.0, PIVOT_Z);
+        // PART=0 is the single anchor at floor level; orient the whole assembly around its base.
+        matrices.translate(PIVOT_X, 0.0, PIVOT_Z);
         matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(yaw));
-        matrices.translate(-PIVOT_X, 4.0, -PIVOT_Z);
+        matrices.translate(-PIVOT_X, 0.0, -PIVOT_Z);
 
         // The base foot stays on the floor. The entire mast and cloth rotate together above it.
         VertexConsumer base = vertexConsumers.getBuffer(RenderLayer.getEntityCutoutNoCull(BASE_TEXTURE));
@@ -71,9 +71,9 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
                 0.62f, 0.13f, 0.71f, light, overlay);
 
         matrices.push();
-        matrices.translate(PIVOT_X, -4.0, PIVOT_Z);
+        matrices.translate(PIVOT_X, 0.0, PIVOT_Z);
         matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(entity.getSwingAngle(tickDelta)));
-        matrices.translate(-PIVOT_X, 4.0, -PIVOT_Z);
+        matrices.translate(-PIVOT_X, 0.0, -PIVOT_Z);
 
         VertexConsumer pole = vertexConsumers.getBuffer(RenderLayer.getEntityCutoutNoCull(POLE_TEXTURE));
         // A single five-block mast; it is not split into separate stationary fence pieces.
@@ -108,7 +108,7 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
     /** Cloth is attached to the mast; only its free edge gets wind-driven deformation. */
     private static float[] clothPoint(float u, float v, double time) {
         double phase = time * 0.19 - u * 4.4 + v * 0.72;
-        float x = 0.455f + u * (FLAG_WIDTH - 0.455f);
+        float x = 0.455f + u * FLAG_WIDTH;
         float y = FLAG_HEIGHT * (1.0f - v)
                 + (float) (Math.sin(phase * 0.62) * 0.035 * u * v);
         float z = 0.50f

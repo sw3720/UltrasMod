@@ -34,7 +34,7 @@ public class SupporterCanvasItem extends BlockItem {
         if (world.isClient) return ActionResult.SUCCESS;
 
         BlockPos clickedPos = context.getBlockPos();
-        boolean isLargeFlag = width == 3 && height == 5;
+        boolean isLargeFlag = width == 5 && height == 5;
         BlockPos anchor;
         if (isLargeFlag) {
             if (context.getSide() != Direction.UP
@@ -43,7 +43,7 @@ public class SupporterCanvasItem extends BlockItem {
                         Text.literal("깃발은 울타리가 아니라 단단한 바닥 윗면에 설치하세요."), false);
                 return ActionResult.FAIL;
             }
-            // The bottom of the pole is planted directly on the clicked floor block.
+            // Exactly one anchor block is placed at the base. The renderer draws the whole assembly.
             anchor = clickedPos.up();
         } else {
             // Keep the existing fence-mounted placement for supporter banners.
@@ -58,12 +58,16 @@ public class SupporterCanvasItem extends BlockItem {
         Direction facing = context.getHorizontalPlayerFacing().getOpposite();
         Direction across = facing.rotateYCounterclockwise();
 
+        // Check visual clearance without creating invisible placeholder blocks.
+        int clearanceWidth = isLargeFlag ? width + 1 : width;
         for (int row = 0; row < height; row++) {
-            for (int column = 0; column < width; column++) {
+            for (int column = 0; column < clearanceWidth; column++) {
                 BlockPos pos = anchor.offset(across, column).up(height - 1 - row);
                 if (!world.getBlockState(pos).isReplaceable()) {
                     if (context.getPlayer() != null) context.getPlayer().sendMessage(
-                            Text.literal("깃발이 펼쳐질 3×5 공간을 비워 주세요."), false);
+                            Text.literal(isLargeFlag
+                                    ? "깃발이 펼쳐질 5×5 공간과 깃대 주변을 비워 주세요."
+                                    : "걸개가 설치될 12×3 공간을 비워 주세요."), false);
                     return ActionResult.FAIL;
                 }
             }
@@ -84,13 +88,22 @@ public class SupporterCanvasItem extends BlockItem {
         }
 
         SupporterFlagBlock canvas = (SupporterFlagBlock) getBlock();
-        for (int row = 0; row < height; row++) {
-            for (int column = 0; column < width; column++) {
-                BlockPos pos = anchor.offset(across, column).up(height - 1 - row);
-                world.setBlockState(pos, canvas.getDefaultState()
-                        .with(SupporterFlagBlock.FACING, facing)
-                        .with(SupporterFlagBlock.PART, row * width + column)
-                        .with(SupporterFlagBlock.DESIGN, designId), Block.NOTIFY_ALL);
+        if (isLargeFlag) {
+            // One block entity anchors the complete square pole-and-flag model.
+            world.setBlockState(anchor, canvas.getDefaultState()
+                    .with(SupporterFlagBlock.FACING, facing)
+                    .with(SupporterFlagBlock.PART, 0)
+                    .with(SupporterFlagBlock.DESIGN, designId), Block.NOTIFY_ALL);
+        } else {
+            // Banners remain the existing multi-block canvas.
+            for (int row = 0; row < height; row++) {
+                for (int column = 0; column < width; column++) {
+                    BlockPos pos = anchor.offset(across, column).up(height - 1 - row);
+                    world.setBlockState(pos, canvas.getDefaultState()
+                            .with(SupporterFlagBlock.FACING, facing)
+                            .with(SupporterFlagBlock.PART, row * width + column)
+                            .with(SupporterFlagBlock.DESIGN, designId), Block.NOTIFY_ALL);
+                }
             }
         }
 
