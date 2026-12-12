@@ -48,6 +48,12 @@ public class FlagPoleBlockEntity extends BlockEntity {
         return (float) (Math.sin(getSwingPhase(tickDelta) * 2.0) * 6.5);
     }
 
+    /** Continuous axial roll makes the pole turn over and carries the cloth's pinned seam around it. */
+    public float getPoleRollAngle(float tickDelta) {
+        if (!swinging || getWorld() == null) return 0.0f;
+        return (float) Math.toDegrees(getSwingPhase(tickDelta));
+    }
+
     @Override
     protected void writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
         super.writeNbt(nbt, registries);
