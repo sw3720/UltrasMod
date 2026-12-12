@@ -21,8 +21,8 @@ import net.minecraft.util.math.RotationAxis;
 public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPoleBlockEntity> {
     private static final int FLAG_WIDTH = 5;
     private static final int FLAG_HEIGHT = 5;
-    private static final float CLOTH_BOTTOM = 1.5f;
-    private static final float POLE_HEIGHT = 7.5f;
+    private static final float CLOTH_BOTTOM = 3.5f;
+    private static final float POLE_HEIGHT = 10.5f;
     private static final float PIVOT_X = 0.41f;
     private static final float PIVOT_Z = 0.50f;
 
@@ -62,33 +62,30 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
         // Rotate around the pole's lower end: no floor plate or support block is rendered.
         matrices.translate(PIVOT_X, 0.0, PIVOT_Z);
         matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(yaw));
-        matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(entity.getSwingAngle(tickDelta)));
+        // Two perpendicular low-amplitude rotations make the pole tip trace a smooth figure-eight.
+        matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(entity.getSwingDepthAngle(tickDelta)));
+        matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(entity.getSwingSideAngle(tickDelta)));
         matrices.translate(-PIVOT_X, 0.0, -PIVOT_Z);
 
         VertexConsumer pole = vertexConsumers.getBuffer(RenderLayer.getEntityCutoutNoCull(POLE_TEXTURE));
-        // One continuous 7.5-block mast: 1.5 below the cloth and 1.0 above it.
-        renderBox(pole, matrices, 0.34f, 0.0f, 0.43f,
-                0.48f, POLE_HEIGHT, 0.57f, light, overlay);
+        // One continuous 10.5-block mast: 3.5 below the cloth and 2.0 above it.
+        renderBox(pole, matrices, 0.32f, 0.0f, 0.41f,
+                0.50f, POLE_HEIGHT, 0.59f, light, overlay);
 
         VertexConsumer cloth = vertexConsumers.getBuffer(RenderLayer.getEntityCutoutNoCull(clothTexture));
 
-        // Draw the entire square artwork as one continuous cloth surface (two triangles).
-        // Only the free edge shifts slightly with the wind; no per-cell strips or seams.
-        float wind = (float) Math.sin(time * 0.19) * 0.11f;
-        float[] topLeft = new float[]{0.455f, CLOTH_BOTTOM + FLAG_HEIGHT, 0.50f};
-        float[] bottomLeft = new float[]{0.455f, CLOTH_BOTTOM, 0.50f};
-        float[] bottomRight = new float[]{0.455f + FLAG_WIDTH, CLOTH_BOTTOM,
-                0.50f + wind};
-        float[] topRight = new float[]{0.455f + FLAG_WIDTH, CLOTH_BOTTOM + FLAG_HEIGHT,
-                0.50f + wind};
+        // Draw one square QUAD. Entity cutout layers use QUADS, so exactly four vertices
+        // are required here (six vertices would be grouped incorrectly and split the flag).
+        float wind = (float) Math.sin(time * 0.14) * 0.035f;
+        float[] bottomLeft = new float[]{0.50f, CLOTH_BOTTOM, 0.50f};
+        float[] bottomRight = new float[]{0.50f + FLAG_WIDTH, CLOTH_BOTTOM, 0.50f + wind};
+        float[] topRight = new float[]{0.50f + FLAG_WIDTH, CLOTH_BOTTOM + FLAG_HEIGHT, 0.50f + wind};
+        float[] topLeft = new float[]{0.50f, CLOTH_BOTTOM + FLAG_HEIGHT, 0.50f};
 
-        clothVertex(cloth, matrices, topLeft, 0.0f, 0.0f, light, overlay);
         clothVertex(cloth, matrices, bottomLeft, 0.0f, 1.0f, light, overlay);
         clothVertex(cloth, matrices, bottomRight, 1.0f, 1.0f, light, overlay);
-
-        clothVertex(cloth, matrices, topLeft, 0.0f, 0.0f, light, overlay);
-        clothVertex(cloth, matrices, bottomRight, 1.0f, 1.0f, light, overlay);
         clothVertex(cloth, matrices, topRight, 1.0f, 0.0f, light, overlay);
+        clothVertex(cloth, matrices, topLeft, 0.0f, 0.0f, light, overlay);
         matrices.pop();
     }
 
@@ -125,12 +122,11 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
     private static void quad(VertexConsumer consumer, MatrixStack matrices,
                              float[] p0, float[] p1, float[] p2, float[] p3,
                              float nx, float ny, float nz, int light, int overlay) {
+        // RenderLayer.getEntityCutoutNoCull is a QUADS layer: submit exactly four vertices.
         put(consumer, matrices, p0, 0, 1, nx, ny, nz, light, overlay);
         put(consumer, matrices, p1, 1, 1, nx, ny, nz, light, overlay);
         put(consumer, matrices, p2, 1, 0, nx, ny, nz, light, overlay);
         put(consumer, matrices, p3, 0, 0, nx, ny, nz, light, overlay);
-        put(consumer, matrices, p0, 0, 1, nx, ny, nz, light, overlay);
-        put(consumer, matrices, p2, 1, 0, nx, ny, nz, light, overlay);
     }
 
     private static void put(VertexConsumer consumer, MatrixStack matrices, float[] p,

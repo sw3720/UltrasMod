@@ -32,10 +32,20 @@ public class FlagPoleBlockEntity extends BlockEntity {
         return swinging;
     }
 
-    public float getSwingAngle(float tickDelta) {
+    private double getSwingPhase(float tickDelta) {
+        return (getWorld() == null ? 0.0 : getWorld().getTime() + tickDelta) * 0.075;
+    }
+
+    /** Side-to-side component of the figure-eight pole-tip path. */
+    public float getSwingSideAngle(float tickDelta) {
         if (!swinging || getWorld() == null) return 0.0f;
-        double time = getWorld().getTime() + tickDelta;
-        return (float) (Math.sin(time * 0.13) * 34.0);
+        return (float) (Math.sin(getSwingPhase(tickDelta)) * 12.0);
+    }
+
+    /** Perpendicular component at twice the frequency completes the figure-eight path. */
+    public float getSwingDepthAngle(float tickDelta) {
+        if (!swinging || getWorld() == null) return 0.0f;
+        return (float) (Math.sin(getSwingPhase(tickDelta) * 2.0) * 6.5);
     }
 
     @Override
