@@ -58,15 +58,16 @@ public class SupporterCanvasItem extends BlockItem {
         Direction facing = context.getHorizontalPlayerFacing().getOpposite();
         Direction across = facing.rotateYCounterclockwise();
 
-        // Check visual clearance without creating invisible placeholder blocks.
+        // Check clearance for the full pole (8 blocks) and the square cloth.
         int clearanceWidth = isLargeFlag ? width + 1 : width;
-        for (int row = 0; row < height; row++) {
+        int clearanceHeight = isLargeFlag ? 8 : height;
+        for (int row = 0; row < clearanceHeight; row++) {
             for (int column = 0; column < clearanceWidth; column++) {
-                BlockPos pos = anchor.offset(across, column).up(height - 1 - row);
+                BlockPos pos = anchor.offset(across, column).up(clearanceHeight - 1 - row);
                 if (!world.getBlockState(pos).isReplaceable()) {
                     if (context.getPlayer() != null) context.getPlayer().sendMessage(
                             Text.literal(isLargeFlag
-                                    ? "깃발이 펼쳐질 5×5 공간과 깃대 주변을 비워 주세요."
+                                    ? "긴 깃대와 5×5 깃발이 놓일 공간을 비워 주세요."
                                     : "걸개가 설치될 12×3 공간을 비워 주세요."), false);
                     return ActionResult.FAIL;
                 }

@@ -53,8 +53,8 @@ public class SupporterFlagBlock extends Block implements BlockEntityProvider {
     @Override
     public VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
         if (this == UltrasMod.SUPPORTER_FLAG_BLOCK) {
-            // The only flag block is the planted foot, making the controller easy to use.
-            return VoxelShapes.cuboid(0.20, 0.0, 0.29, 0.62, 0.14, 0.71);
+            // The invisible anchor selects the lower section of the tall flagpole.
+            return VoxelShapes.cuboid(0.34, 0.0, 0.43, 0.48, 1.0, 0.57);
         }
         return switch (state.get(FACING)) {
             case NORTH -> VoxelShapes.cuboid(0.0, 0.0, 0.9375, 1.0, 1.0, 1.0);

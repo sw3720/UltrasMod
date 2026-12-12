@@ -15,12 +15,14 @@ import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.RotationAxis;
 
 /**
- * Renders the ground pivot, continuous mast and attached cloth as one assembly.
- * The entire pole+flag group swings around its planted base; the fabric also ripples.
+ * Renders one continuous handheld-style flag: a long pole with square cloth attached to its side.
+ * The assembly swings around the lower pole end; the fabric also ripples in the wind.
  */
 public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPoleBlockEntity> {
     private static final int FLAG_WIDTH = 5;
     private static final int FLAG_HEIGHT = 5;
+    private static final float CLOTH_BOTTOM = 1.5f;
+    private static final float POLE_HEIGHT = 7.5f;
     private static final int SEGMENTS_X = 24;
     private static final int SEGMENTS_Y = 40;
     private static final float PIVOT_X = 0.41f;
@@ -28,8 +30,6 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
 
     private static final Identifier POLE_TEXTURE =
             Identifier.ofVanilla("textures/block/stripped_spruce_log.png");
-    private static final Identifier BASE_TEXTURE =
-            Identifier.ofVanilla("textures/block/iron_block.png");
 
     public FlagPoleBlockEntityRenderer(BlockEntityRendererFactory.Context context) {
     }
@@ -60,25 +60,17 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
                 : entity.getWorld().getTime() + tickDelta;
 
         matrices.push();
-        // PART=0 is the single anchor at floor level; orient the whole assembly around its base.
+        // The anchor is invisible and sits in the air block immediately above the floor.
+        // Rotate around the pole's lower end: no floor plate or support block is rendered.
         matrices.translate(PIVOT_X, 0.0, PIVOT_Z);
         matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(yaw));
-        matrices.translate(-PIVOT_X, 0.0, -PIVOT_Z);
-
-        // The base foot stays on the floor. The entire mast and cloth rotate together above it.
-        VertexConsumer base = vertexConsumers.getBuffer(RenderLayer.getEntityCutoutNoCull(BASE_TEXTURE));
-        renderBox(base, matrices, 0.20f, 0.00f, 0.29f,
-                0.62f, 0.13f, 0.71f, light, overlay);
-
-        matrices.push();
-        matrices.translate(PIVOT_X, 0.0, PIVOT_Z);
         matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(entity.getSwingAngle(tickDelta)));
         matrices.translate(-PIVOT_X, 0.0, -PIVOT_Z);
 
         VertexConsumer pole = vertexConsumers.getBuffer(RenderLayer.getEntityCutoutNoCull(POLE_TEXTURE));
-        // A single five-block mast; it is not split into separate stationary fence pieces.
-        renderBox(pole, matrices, 0.34f, 0.10f, 0.43f,
-                0.48f, 5.0f, 0.57f, light, overlay);
+        // One continuous 7.5-block mast: 1.5 below the cloth and 1.0 above it.
+        renderBox(pole, matrices, 0.34f, 0.0f, 0.43f,
+                0.48f, POLE_HEIGHT, 0.57f, light, overlay);
 
         VertexConsumer cloth = vertexConsumers.getBuffer(RenderLayer.getEntityCutoutNoCull(clothTexture));
         for (int gy = 0; gy < SEGMENTS_Y; gy++) {
@@ -109,7 +101,7 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
     private static float[] clothPoint(float u, float v, double time) {
         double phase = time * 0.19 - u * 4.4 + v * 0.72;
         float x = 0.455f + u * FLAG_WIDTH;
-        float y = FLAG_HEIGHT * (1.0f - v)
+        float y = CLOTH_BOTTOM + FLAG_HEIGHT * (1.0f - v)
                 + (float) (Math.sin(phase * 0.62) * 0.035 * u * v);
         float z = 0.50f
                 + (float) (Math.sin(phase) * 0.18 * u)

@@ -137,13 +137,6 @@ def flag_frame(kind, frame):
         alpha = int(8 + 15 * (.5 + .5 * math.sin(x / max(3.0,w/10) + phase)))
         sd.line((x, 0, x + int(math.sin(x / max(3.0,w/8) + phase)), h), fill=(255,255,255,alpha))
     result = Image.alpha_composite(img, sheen)
-    if kind == "flag":
-        # The free lower edge of the flag ripples up and down while the top stays fixed to its pole.
-        result_pixels = result.load()
-        for x in range(w):
-            edge = int(h - 5 + math.sin(x / max(3.0, w / 10) + phase) * 7)
-            for y in range(max(0, edge), h):
-                result_pixels[x, y] = (0, 0, 0, 0)
     return flutter_cloth_surface(result, kind, frame)
 
 
