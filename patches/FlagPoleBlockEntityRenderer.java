@@ -19,7 +19,8 @@ import java.util.WeakHashMap;
 
 /**
  * A deliberately art-directed hand-waved flag.
- * Its free edge traces a vertically elongated figure-eight; no cloth physics solver is used.
+ * The pole is pumped vertically while the cloth moves in counter-phase through a tall
+ * figure-eight path in the vertical/depth plane; no cloth physics solver is used.
  */
 public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPoleBlockEntity> {
     private static final int FLAG_WIDTH = 5;
@@ -69,6 +70,12 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
         float poleTiltZ = entity.isSwinging() ? entity.getSwingSideAngle(tickDelta) : 0.0f;
         double phase = entity.isSwinging() ? entity.getMotionPhase(tickDelta) : 0.0;
 
+        // The pole is pumped up/down by hand. Its cloth moves in the opposite
+        // vertical direction, so a downward pole stroke lifts the free edge above it.
+        float poleVerticalOffset = entity.isSwinging()
+                ? (float) (0.56 * Math.sin(phase) + 0.06 * Math.sin(2.07 * phase + 0.4))
+                : 0.0f;
+
         ClothMesh mesh = CLOTH_MESHES.computeIfAbsent(entity, ignored -> new ClothMesh());
         mesh.update(phase, entity.isSwinging());
 
@@ -79,7 +86,7 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
         matrices.translate(-PIVOT_X, 0.0, -PIVOT_Z);
 
         matrices.push();
-        matrices.translate(PIVOT_X, 0.0, PIVOT_Z);
+        matrices.translate(PIVOT_X, poleVerticalOffset, PIVOT_Z);
         matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(poleTiltX));
         matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(poleTiltZ));
         matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(poleRoll));
@@ -147,58 +154,63 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
     }
 
     /**
-     * A hand-waved cloth surface: the free edge traces a tall figure-eight in 3D,
-     * while each cross-section rolls through an almost complete half-turn. The
-     * pole-side seam remains fixed; phase lag and small traveling folds stop it
-     * from reading as a rigid board or a perfectly synchronized mechanical loop.
+     * A hand-waved cloth surface: its free edge follows a tall figure-eight while
+     * moving opposite to the pole's vertical pump. The panel stays extended and
+     * upright; only small traveling folds soften the sheet.
      */
     private static final class ClothMesh {
         private final float[][][] points = new float[GRID][GRID][3];
 
         private void update(double phase, boolean moving) {
             double p = phase;
+            float rootX = POLE_AXIS_X + ATTACHMENT_RADIUS;
+
             for (int x = 0; x < GRID; x++) {
                 float u = x / (float) SEGMENTS;
-                double widthProgress = Math.pow(u, 1.12);
                 double u2 = u * u;
+                // Only a slight phase delay runs down the cloth; the whole flag
+                // still moves as one broad sheet instead of curling into a tube.
+                double local = p - 0.075 * u
+                        + 0.035 * Math.sin(p * 0.43 + u * 1.6);
+
+                // Tall figure-eight in the vertical/depth plane:
+                // y follows -sin(p), depth follows sin(2p).
+                // The vertical component is opposite to the pole's sin(p) stroke.
+                double pitch = moving
+                        ? -0.79 * Math.sin(local)
+                            - 0.055 * Math.sin(local * 2.0 + 0.7)
+                        : 0.0;
+                double yaw = moving
+                        ? 0.30 * Math.sin(2.0 * local + 0.18)
+                            + 0.035 * Math.sin(local * 3.1 - 0.4)
+                        : 0.0;
+
+                double widthX = Math.cos(pitch) * Math.cos(yaw);
+                double widthY = Math.sin(pitch);
+                double widthZ = Math.cos(pitch) * Math.sin(yaw);
+
                 for (int y = 0; y < GRID; y++) {
                     float v = y / (float) SEGMENTS;
-
-                    // The cloth remains upright. Motion is rotation around the vertical
-                    // flagpole axis, not a flip around the cloth's own horizontal axis.
-                    // More of the rotation is accumulated toward the free edge, so the
-                    // outer edge travels past the pole and onto its opposite side.
-                    double local = p - u * 0.78
-                            + 0.12 * Math.sin(p * 0.41 + u * 1.8)
-                            + 0.045 * Math.sin(p * 1.19 - u * 2.4);
-                    double sweep = moving
-                            ? (2.62 * Math.sin(local)
-                                + 0.23 * Math.sin(local * 2.0 + 0.62)
-                                + 0.07 * Math.sin(local * 0.47 + 1.1))
-                            : 0.0;
-                    double angle = sweep * widthProgress;
-
-                    // The free end rises and falls slightly while sweeping around the pole.
-                    // This keeps a loose hand-waved rhythm without turning the cloth upside down.
-                    double lift = moving
-                            ? u * (0.32 * Math.sin(local * 2.0 + 0.55)
-                                + 0.10 * Math.sin(local * 3.17 - 0.7))
-                            : 0.0;
-                    double radialRipple = moving
-                            ? u2 * (0.10 * Math.sin(local * 1.7 + v * 2.3)
-                                + 0.035 * Math.sin(local * 2.8 - v * 3.1))
-                            : 0.0;
                     double vertical = (0.5 - v) * FLAG_HEIGHT;
-                    double foldY = moving
-                            ? u2 * (0.075 * Math.sin(local * 2.35 + v * 2.0)
-                                + 0.035 * Math.sin(p * 3.4 - u * 6.2 + v * 4.1))
+
+                    // Low-amplitude traveling ripples add cloth life without
+                    // changing the main direction or turning the flag upside down.
+                    double flutter = moving
+                            ? u2 * (0.055 * Math.sin(local * 2.4 + v * 2.1)
+                                + 0.025 * Math.sin(local * 3.3 - v * 3.7))
+                            : 0.0;
+                    double depthFlutter = moving
+                            ? u2 * (0.065 * Math.sin(local * 2.1 + v * 3.0)
+                                + 0.025 * Math.sin(local * 3.7 - v * 2.2))
                             : 0.0;
 
-                    double radius = ATTACHMENT_RADIUS + u * FLAG_WIDTH + radialRipple;
-                    points[x][y][0] = (float) (POLE_AXIS_X + radius * Math.cos(angle));
+                    double width = u * FLAG_WIDTH;
+                    points[x][y][0] = (float) (rootX + width * widthX
+                            + flutter * 0.35);
                     points[x][y][1] = (float) (CLOTH_BOTTOM + FLAG_HEIGHT * 0.5
-                            + vertical + lift + foldY);
-                    points[x][y][2] = (float) (POLE_AXIS_Z + radius * Math.sin(angle));
+                            + vertical + width * widthY + flutter);
+                    points[x][y][2] = (float) (POLE_AXIS_Z
+                            + width * widthZ + depthFlutter);
                 }
             }
         }
