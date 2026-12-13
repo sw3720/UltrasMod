@@ -33,6 +33,18 @@ public class FlagPoleBlockEntity extends BlockEntity {
         return swinging;
     }
 
+    public int getCustomDesignId() {
+        return customDesignId;
+    }
+
+    public void setCustomDesignId(int designId) {
+        customDesignId = Math.max(0, designId);
+        markDirty();
+        if (getWorld() instanceof ServerWorld serverWorld) {
+            serverWorld.getChunkManager().markForUpdate(getPos());
+        }
+    }
+
     /** Stable per-block seed: nearby flags do not share the same rhythm or starting point. */
     private double getMotionSeed() {
         long value = getPos().asLong();
