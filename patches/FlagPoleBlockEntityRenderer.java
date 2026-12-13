@@ -26,7 +26,8 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
     private static final int FLAG_WIDTH = 5;
     private static final int FLAG_HEIGHT = 5;
     private static final float CLOTH_BOTTOM = 7.5f;
-    private static final float POLE_HEIGHT = 12.5f;\n    private static final float POLE_BOTTOM = -2.0f;
+    private static final float POLE_HEIGHT = 12.5f;
+    private static final float POLE_BOTTOM = -2.0f;
     private static final float PIVOT_X = 0.41f;
     private static final float PIVOT_Z = 0.50f;
     private static final int SEGMENTS = 36;
@@ -51,7 +52,8 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
             return;
         }
 
-        int storedDesign = entity.getCustomDesignId();\n        int design = storedDesign > 0 ? storedDesign % 64 : state.get(SupporterFlagBlock.DESIGN);
+        int storedDesign = entity.getCustomDesignId();
+        int design = storedDesign > 0 ? storedDesign % 64 : state.get(SupporterFlagBlock.DESIGN);
         Identifier clothTexture = Identifier.of(UltrasMod.MOD_ID,
                 "textures/block/flag_cloth_" + String.format(java.util.Locale.ROOT, "%02d", design)
                         + "_static.png");
