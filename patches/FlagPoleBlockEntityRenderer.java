@@ -25,9 +25,9 @@ import java.util.WeakHashMap;
 public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPoleBlockEntity> {
     private static final int FLAG_WIDTH = 5;
     private static final int FLAG_HEIGHT = 5;
-    private static final float CLOTH_BOTTOM = 7.5f;
-    private static final float POLE_HEIGHT = 12.5f;
-    private static final float POLE_BOTTOM = -2.0f;
+    private static final float CLOTH_BOTTOM = 9.0f;
+    private static final float POLE_HEIGHT = 14.0f;
+    private static final float POLE_BOTTOM = 0.0f;
     private static final float PIVOT_X = 0.41f;
     private static final float PIVOT_Z = 0.50f;
     private static final int SEGMENTS = 36;
