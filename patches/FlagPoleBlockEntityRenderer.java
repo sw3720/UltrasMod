@@ -326,20 +326,21 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
                             + windSeed * 0.018 + u * 0.012;
                     droopCycle -= Math.floor(droopCycle);
                     double downAmount;
-                    if (droopCycle < 0.20) {
-                        double t = droopCycle / 0.20;
+                    if (droopCycle < 0.14) {
+                        double t = droopCycle / 0.14;
                         downAmount = t * t * (3.0 - 2.0 * t);
-                    } else if (droopCycle < 0.62) {
+                    } else if (droopCycle < 0.76) {
                         downAmount = 1.0;
-                    } else if (droopCycle < 0.82) {
-                        double t = (droopCycle - 0.62) / 0.20;
+                    } else if (droopCycle < 0.90) {
+                        double t = (droopCycle - 0.76) / 0.14;
                         double eased = t * t * (3.0 - 2.0 * t);
                         downAmount = 1.0 - eased;
                     } else {
                         downAmount = 0.0;
                     }
 
-                    double droopAngle = Math.toRadians(84.0) * downAmount;
+                    // Nearly vertical hang, held low for most of the waving cycle.
+                    double droopAngle = Math.toRadians(89.0) * downAmount;
                     double horizontalReach = Math.cos(droopAngle);
                     double verticalDrop = Math.sin(droopAngle);
                     float targetX = rootX + (float) (u * FLAG_WIDTH * horizontalReach * directionX);
