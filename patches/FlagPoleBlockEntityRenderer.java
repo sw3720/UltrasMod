@@ -320,22 +320,36 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
                     float vy = (py - oldY) * damping;
                     float vz = (pz - oldZ) * damping;
 
-                    // The flag cloth deliberately trails the pole's upstroke.
-                    // The delayed phase travels from the attachment seam to the free edge.
-                    double lagPhase = motionPhase - 0.72 - u * 0.58
-                            + (v - 0.5) * 0.10 + windSeed * 0.035;
-                    float loopY = moving
-                            ? (float) (3.15 * Math.sin(lagPhase) * shapedU) : 0.0f;
+                    // The cloth rotates down toward a near-vertical hanging position.
+                    // The eased cycle has a long bottom plateau so it remains visibly down.
+                    double droopCycle = motionPhase / (Math.PI * 2.0)
+                            + windSeed * 0.018 + u * 0.012;
+                    droopCycle -= Math.floor(droopCycle);
+                    double downAmount;
+                    if (droopCycle < 0.20) {
+                        double t = droopCycle / 0.20;
+                        downAmount = t * t * (3.0 - 2.0 * t);
+                    } else if (droopCycle < 0.62) {
+                        downAmount = 1.0;
+                    } else if (droopCycle < 0.82) {
+                        double t = (droopCycle - 0.62) / 0.20;
+                        double eased = t * t * (3.0 - 2.0 * t);
+                        downAmount = 1.0 - eased;
+                    } else {
+                        downAmount = 0.0;
+                    }
 
-                    // Upstroke occurs while the pole's vertical offset is rising.
-                    // Pull the cloth backward (negative local Z) first, then let its
-                    // inertia carry it through the return stroke instead of keeping it flat.
+                    double droopAngle = Math.toRadians(84.0) * downAmount;
+                    double horizontalReach = Math.cos(droopAngle);
+                    double verticalDrop = Math.sin(droopAngle);
+                    float targetX = rootX + (float) (u * FLAG_WIDTH * horizontalReach * directionX);
+                    float targetY = baseY - (float) (u * FLAG_WIDTH * verticalDrop);
+                    float targetZ = rootZ + (float) (u * FLAG_WIDTH * horizontalReach * directionZ);
+
+                    // A smaller trailing kick is layered over the vertical drop.
                     double liftPhase = motionPhase - 0.34 - u * 0.76;
                     double upstroke = Math.max(0.0, -Math.cos(liftPhase));
-                    float loopZ = moving
-                            ? (float) (-4.35 * Math.pow(upstroke, 1.28) * shapedU
-                                + 0.72 * Math.sin(lagPhase * 1.55 + 0.35) * shapedU)
-                            : 0.0f;
+                    targetZ -= (float) (1.10 * upstroke * shapedU);
 
                     double windPhase = time * (2.25 * windSpeed) - u * 6.8
                             + v * 1.7 + windSeed;
@@ -354,17 +368,21 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
                                 + Math.cos(time * 2.1 + u * 3.3 + windSeed) * 0.65)
                             : 0.0f;
 
-                    float currentY = py - baseY;
-                    float currentZ = pz - baseZ;
+                    float currentX = px - targetX;
+                    float currentY = py - targetY;
+                    float currentZ = pz - targetZ;
+                    float velocityX = vx / Math.max(dt, 1.0E-4f);
                     float velocityY = vy / Math.max(dt, 1.0E-4f);
                     float velocityZ = vz / Math.max(dt, 1.0E-4f);
+                    float loopAccelerationX = moving
+                            ? -24.0f * currentX - 6.0f * velocityX : 0.0f;
                     float loopAccelerationY = moving
-                            ? 20.0f * (loopY - currentY) - 5.8f * velocityY : 0.0f;
+                            ? -24.0f * currentY - 6.0f * velocityY : 0.0f;
                     float loopAccelerationZ = moving
-                            ? 23.0f * (loopZ - currentZ) - 5.2f * velocityZ : 0.0f;
+                            ? -24.0f * currentZ - 6.0f * velocityZ : 0.0f;
 
                     float gravity = moving ? -1.0f : 0.0f;
-                    float accelerationX = windX * (0.18f + 0.82f * u);
+                    float accelerationX = windX * (0.18f + 0.82f * u) + loopAccelerationX;
                     float accelerationY = gravity + flutterY + loopAccelerationY;
                     float accelerationZ = windZ * (0.18f + 0.82f * u) + loopAccelerationZ;
 
