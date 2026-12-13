@@ -93,7 +93,10 @@ public class SupporterCanvasItem extends BlockItem {
             world.setBlockState(anchor, canvas.getDefaultState()
                     .with(SupporterFlagBlock.FACING, facing)
                     .with(SupporterFlagBlock.PART, 0)
-                    .with(SupporterFlagBlock.DESIGN, designId), Block.NOTIFY_ALL);
+                    .with(SupporterFlagBlock.DESIGN, 0), Block.NOTIFY_ALL);
+            if (world.getBlockEntity(anchor) instanceof kr.ultrasmod.block.entity.FlagPoleBlockEntity flagEntity) {
+                flagEntity.setCustomDesignId(designId);
+            }
         } else {
             // Banners remain the existing multi-block canvas.
             for (int row = 0; row < height; row++) {
