@@ -18,7 +18,7 @@ import java.nio.file.Path;
 
 /** Places a complete upright flag assembly on a solid floor. */
 public class SupporterCanvasItem extends BlockItem {
-    private static final int DESIGN_SLOTS = 64;
+    private static final int BANNER_DESIGN_SLOTS = 64;
     private final int width;
     private final int height;
 
@@ -83,7 +83,7 @@ public class SupporterCanvasItem extends BlockItem {
         }
         if (designId < 0) {
             if (context.getPlayer() != null) context.getPlayer().sendMessage(
-                    Text.literal("개별 디자인 슬롯 64개를 모두 사용했습니다."), false);
+                    Text.literal("걸개 디자인 슬롯 64개를 모두 사용했습니다. 깃발은 무제한으로 설치할 수 있습니다."), false);
             return ActionResult.FAIL;
         }
 
@@ -116,7 +116,7 @@ public class SupporterCanvasItem extends BlockItem {
         Path counter = FabricLoader.getInstance().getConfigDir().resolve("ultrasmod-design-slot.txt");
         Files.createDirectories(counter.getParent());
         int next = Files.exists(counter) ? Integer.parseInt(Files.readString(counter).trim()) : 0;
-        if (next >= DESIGN_SLOTS) return -1;
+        // Flag designs are stored on their own block entity and can use unbounded IDs.\n        // The legacy 64-slot cap only remains relevant to multi-block banners.\n        if (next >= BANNER_DESIGN_SLOTS) return -1;
         Files.writeString(counter, Integer.toString(next + 1));
         return next;
     }
