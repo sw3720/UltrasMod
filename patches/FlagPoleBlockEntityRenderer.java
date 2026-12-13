@@ -19,8 +19,8 @@ import java.util.WeakHashMap;
 
 /**
  * A deliberately art-directed hand-waved flag.
- * The pole is pumped vertically while the cloth moves in counter-phase through a tall
- * figure-eight path in the vertical/depth plane; no cloth physics solver is used.
+ * The pole is pumped vertically while the cloth makes a broad counter-phase figure-eight.
+ * The free edge crosses fully past vertical onto the opposite side; no cloth physics solver is used.
  */
 public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPoleBlockEntity> {
     private static final int FLAG_WIDTH = 5;
@@ -73,7 +73,9 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
         // The pole is pumped up/down by hand. Its cloth moves in the opposite
         // vertical direction, so a downward pole stroke lifts the free edge above it.
         float poleVerticalOffset = entity.isSwinging()
-                ? (float) (0.56 * Math.sin(phase) + 0.06 * Math.sin(2.07 * phase + 0.4))
+                ? (float) (-0.92 * Math.sin(phase)
+                    - 0.11 * Math.sin(2.07 * phase + 0.4)
+                    + 0.06 * Math.sin(0.51 * phase + 1.2))
                 : 0.0f;
 
         ClothMesh mesh = CLOTH_MESHES.computeIfAbsent(entity, ignored -> new ClothMesh());
@@ -154,9 +156,8 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
     }
 
     /**
-     * A hand-waved cloth surface: its free edge follows a tall figure-eight while
-     * moving opposite to the pole's vertical pump. The panel stays extended and
-     * upright; only small traveling folds soften the sheet.
+     * A hand-waved cloth surface with a full crossover. The free edge passes beyond
+     * 90 degrees, while delayed folds and uneven local angles keep the fabric supple.
      */
     private static final class ClothMesh {
         private final float[][][] points = new float[GRID][GRID][3];
@@ -168,49 +169,64 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
             for (int x = 0; x < GRID; x++) {
                 float u = x / (float) SEGMENTS;
                 double u2 = u * u;
-                // Only a slight phase delay runs down the cloth; the whole flag
-                // still moves as one broad sheet instead of curling into a tube.
-                double local = p - 0.075 * u
-                        + 0.035 * Math.sin(p * 0.43 + u * 1.6);
+                double u3 = u2 * u;
 
-                // Tall figure-eight in the vertical/depth plane:
-                // y follows -sin(p), depth follows sin(2p).
-                // The vertical component is opposite to the pole's sin(p) stroke.
+                // The free edge follows the pole stroke with a loose, delayed response.
+                // The angle deliberately exceeds 90 degrees: the free edge must pass
+                // the vertical centerline and continue onto the opposite side.
+                double local = p - 0.22 * u
+                        + 0.095 * Math.sin(p * 0.43 + u * 1.7)
+                        + 0.035 * Math.sin(p * 1.27 - u * 2.8);
+
+                // A broad, tall loop. 2.28 radians (~131 degrees) guarantees a full
+                // crossover instead of stopping just before the cloth passes vertical.
                 double pitch = moving
-                        ? -0.79 * Math.sin(local)
-                            - 0.055 * Math.sin(local * 2.0 + 0.7)
-                        : 0.0;
-                double yaw = moving
-                        ? 0.30 * Math.sin(2.0 * local + 0.18)
-                            + 0.035 * Math.sin(local * 3.1 - 0.4)
+                        ? 2.28 * Math.sin(local)
+                            + 0.19 * Math.sin(2.0 * local + 0.52)
+                            + 0.075 * Math.sin(0.47 * local + 1.1)
                         : 0.0;
 
-                double widthX = Math.cos(pitch) * Math.cos(yaw);
-                double widthY = Math.sin(pitch);
-                double widthZ = Math.cos(pitch) * Math.sin(yaw);
+                // The second axis forms the crossing stroke of the figure-eight.
+                // It is intentionally strong enough to give the cloth depth, not a flat board.
+                double yaw = moving
+                        ? 0.62 * Math.sin(2.0 * local + 0.22)
+                            + 0.10 * Math.sin(3.0 * local - 0.6)
+                        : 0.0;
 
                 for (int y = 0; y < GRID; y++) {
                     float v = y / (float) SEGMENTS;
                     double vertical = (0.5 - v) * FLAG_HEIGHT;
+                    double across = u * FLAG_WIDTH;
 
-                    // Low-amplitude traveling ripples add cloth life without
-                    // changing the main direction or turning the flag upside down.
-                    double flutter = moving
-                            ? u2 * (0.055 * Math.sin(local * 2.4 + v * 2.1)
-                                + 0.025 * Math.sin(local * 3.3 - v * 3.7))
+                    // Traveling folds grow toward the loose edge. Slightly different
+                    // timing on the upper and lower half keeps the sheet from moving rigidly.
+                    double foldPhase = local + (v - 0.5) * 1.15;
+                    double flutterY = moving
+                            ? u2 * (0.17 * Math.sin(foldPhase * 2.15 - u * 1.4)
+                                + 0.085 * Math.sin(p * 3.25 - u * 5.4 + v * 3.3))
                             : 0.0;
-                    double depthFlutter = moving
-                            ? u2 * (0.065 * Math.sin(local * 2.1 + v * 3.0)
-                                + 0.025 * Math.sin(local * 3.7 - v * 2.2))
+                    double flutterZ = moving
+                            ? u2 * (0.24 * Math.sin(foldPhase * 1.72 + u * 2.3)
+                                + 0.11 * Math.sin(foldPhase * 2.83 - u * 3.6))
+                            : 0.0;
+                    double flutterX = moving
+                            ? u3 * (0.10 * Math.sin(foldPhase * 2.4 + v * 2.8))
                             : 0.0;
 
-                    double width = u * FLAG_WIDTH;
-                    points[x][y][0] = (float) (rootX + width * widthX
-                            + flutter * 0.35);
+                    double localPitch = pitch
+                            + (moving ? u2 * 0.10 * Math.sin(foldPhase * 1.45 + 0.7) : 0.0);
+                    double localYaw = yaw
+                            + (moving ? u2 * 0.12 * Math.sin(foldPhase * 1.9 - 0.3) : 0.0);
+
+                    double widthX = Math.cos(localPitch) * Math.cos(localYaw);
+                    double widthY = Math.sin(localPitch);
+                    double widthZ = Math.cos(localPitch) * Math.sin(localYaw);
+
+                    points[x][y][0] = (float) (rootX + across * widthX + flutterX);
                     points[x][y][1] = (float) (CLOTH_BOTTOM + FLAG_HEIGHT * 0.5
-                            + vertical + width * widthY + flutter);
+                            + vertical + across * widthY + flutterY);
                     points[x][y][2] = (float) (POLE_AXIS_Z
-                            + width * widthZ + depthFlutter);
+                            + across * widthZ + flutterZ);
                 }
             }
         }
