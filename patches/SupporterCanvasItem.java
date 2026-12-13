@@ -113,10 +113,12 @@ public class SupporterCanvasItem extends BlockItem {
     }
 
     private static int reserveDesignSlot(boolean unlimitedFlag) throws IOException {
-        Path counter = FabricLoader.getInstance().getConfigDir().resolve("ultrasmod-design-slot.txt");
+        Path counter = FabricLoader.getInstance().getConfigDir().resolve(
+                unlimitedFlag ? "ultrasmod-flag-design-slot.txt" : "ultrasmod-design-slot.txt");
         Files.createDirectories(counter.getParent());
         int next = Files.exists(counter) ? Integer.parseInt(Files.readString(counter).trim()) : 0;
-        // Flag designs are stored on their own block entity and can use unbounded IDs.\n        // The legacy 64-slot cap only remains relevant to multi-block banners.\n        if (!unlimitedFlag && next >= BANNER_DESIGN_SLOTS) return -1;
+        // Flags have their own unbounded placement counter; banners keep the old model-slot limit.
+        if (!unlimitedFlag && next >= BANNER_DESIGN_SLOTS) return -1;
         Files.writeString(counter, Integer.toString(next + 1));
         return next;
     }
