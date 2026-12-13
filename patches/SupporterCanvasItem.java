@@ -105,7 +105,7 @@ public class SupporterCanvasItem extends BlockItem {
                     world.setBlockState(pos, canvas.getDefaultState()
                             .with(SupporterFlagBlock.FACING, facing)
                             .with(SupporterFlagBlock.PART, row * width + column)
-                            .with(SupporterFlagBlock.DESIGN, designId), Block.NOTIFY_ALL);
+                            .with(SupporterFlagBlock.DESIGN, designId % BANNER_DESIGN_SLOTS), Block.NOTIFY_ALL);
                 }
             }
         }
@@ -120,8 +120,8 @@ public class SupporterCanvasItem extends BlockItem {
                 unlimitedFlag ? "ultrasmod-flag-design-slot.txt" : "ultrasmod-design-slot.txt");
         Files.createDirectories(counter.getParent());
         int next = Files.exists(counter) ? Integer.parseInt(Files.readString(counter).trim()) : 0;
-        // Flags have their own unbounded placement counter; banners keep the old model-slot limit.
-        if (!unlimitedFlag && next >= BANNER_DESIGN_SLOTS) return -1;
+        // Both large flags and supporter banners can be placed without a slot cap.
+        // Their visual art cycles through the 64 currently bundled texture designs.
         Files.writeString(counter, Integer.toString(next + 1));
         return next;
     }
