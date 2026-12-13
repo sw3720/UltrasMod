@@ -28,7 +28,7 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
     private static final float POLE_HEIGHT = 10.5f;
     private static final float PIVOT_X = 0.41f;
     private static final float PIVOT_Z = 0.50f;
-    private static final int SEGMENTS = 10;
+    private static final int SEGMENTS = 14;
     private static final int GRID = SEGMENTS + 1;
     private static final float POLE_AXIS_X = 0.41f;
     private static final float POLE_AXIS_Z = 0.50f;
@@ -146,7 +146,12 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
                 .normal(matrices.peek(), nx, ny, nz);
     }
 
-    /** Fixed-size mesh with a wide, tall figure-eight path. Coordinates cannot tangle or fold over. */
+    /**
+     * A hand-waved cloth surface: the free edge traces a tall figure-eight in 3D,
+     * while each cross-section rolls through an almost complete half-turn. The
+     * pole-side seam remains fixed; phase lag and small traveling folds stop it
+     * from reading as a rigid board or a perfectly synchronized mechanical loop.
+     */
     private static final class ClothMesh {
         private final float[][][] points = new float[GRID][GRID][3];
 
@@ -155,29 +160,45 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
             float rootX = POLE_AXIS_X + ATTACHMENT_RADIUS;
             for (int x = 0; x < GRID; x++) {
                 float u = x / (float) SEGMENTS;
+                double u2 = u * u;
                 for (int y = 0; y < GRID; y++) {
                     float v = y / (float) SEGMENTS;
-                    double local = p - 0.24 * u;
-                    float eightX = moving
-                            ? (float) (0.43 * Math.sin(2.0 * local + 0.7))
-                            : 0.0f;
-                    float eightY = moving
-                            ? (float) (1.28 * Math.sin(local) + 0.20 * Math.sin(2.0 * local + 1.2))
-                            : 0.0f;
 
-                    // Gentle traveling folds only; the width coordinate remains ordered and cannot self-cross.
-                    float rippleY = moving
-                            ? (float) (0.09 * Math.sin(local * 2.2 - u * 2.8 + v * 2.0) * u)
-                            : 0.0f;
-                    float rippleZ = moving
-                            ? (float) (0.16 * Math.sin(local * 1.65 - u * 3.1 + v * 3.4)
-                                    + 0.055 * Math.sin(local * 2.7 + u * 4.0 + v * 1.7)) * u
-                            : 0.0f;
+                    // The wave travels from the pole to the free edge with an irregular lag.
+                    double local = p - u * 0.92
+                            + 0.13 * Math.sin(p * 0.43 + u * 1.9)
+                            + 0.045 * Math.sin(p * 1.17 - u * 2.6);
+                    double centerLift = moving
+                            ? u * (1.48 * Math.sin(local)
+                                + 0.24 * Math.sin(local * 1.73 + 0.8))
+                            : 0.0;
+                    double centerDepth = moving
+                            ? u * (0.72 * Math.sin(2.0 * local + 0.58
+                                + 0.13 * Math.sin(local * 0.47)))
+                            : 0.0;
 
-                    points[x][y][0] = rootX + u * FLAG_WIDTH + u * eightX;
-                    points[x][y][1] = CLOTH_BOTTOM + FLAG_HEIGHT * (1.0f - v)
-                            + u * eightY + rippleY;
-                    points[x][y][2] = POLE_AXIS_Z + rippleZ;
+                    // The height axis rolls in the vertical/depth plane, flipping the cloth
+                    // from its front to its back as the free edge completes the tall loop.
+                    double twist = moving
+                            ? Math.PI * 0.985 * u * Math.sin(local
+                                + 0.18 * Math.sin(p * 0.37 + u * 2.1))
+                            : 0.0;
+                    double vertical = (0.5 - v) * FLAG_HEIGHT;
+                    double foldY = moving
+                            ? u2 * (0.11 * Math.sin(local * 2.35 - u * 3.7 + v * 2.0)
+                                + 0.045 * Math.sin(p * 3.4 - u * 6.2 + v * 4.1))
+                            : 0.0;
+                    double foldZ = moving
+                            ? u2 * (0.15 * Math.sin(local * 1.67 - u * 3.1 + v * 3.3)
+                                + 0.06 * Math.sin(local * 2.73 + u * 4.2 + v * 1.8))
+                            : 0.0;
+
+                    points[x][y][0] = rootX + u * FLAG_WIDTH
+                            + (moving ? (float) (u2 * 0.11 * Math.sin(local + v * 1.4)) : 0.0f);
+                    points[x][y][1] = (float) (CLOTH_BOTTOM + FLAG_HEIGHT * 0.5
+                            + centerLift + vertical * Math.cos(twist) + foldY);
+                    points[x][y][2] = (float) (POLE_AXIS_Z
+                            + centerDepth + vertical * Math.sin(twist) + foldZ);
                 }
             }
         }
