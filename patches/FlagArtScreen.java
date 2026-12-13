@@ -17,6 +17,10 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
+import java.util.List;
+import java.util.Locale;
+import javax.swing.JFileChooser;
+import javax.swing.filechooser.FileNameExtensionFilter;
 
 /** Per-canvas pixel editor. Every placed flag/banner owns a separate texture slot. */
 public class FlagArtScreen extends Screen {
@@ -39,6 +43,8 @@ public class FlagArtScreen extends Screen {
     private String textInput = "";
     private int textSize = 10;
     private TextFieldWidget textField;
+    private TextFieldWidget designNameField;
+    private String statusMessage = "사진을 이 화면으로 끌어 놓아도 도안에 적용됩니다.";
 
     public FlagArtScreen(boolean banner, int designId) {
         super(Text.literal(banner ? "응원 걸개 그림판" : "응원 깃발 그림판"));
@@ -54,46 +60,61 @@ public class FlagArtScreen extends Screen {
     @Override
     protected void init() {
         int horizontalFit = Math.max(3, (width - 40) / canvasWidth);
-        int verticalFit = Math.max(3, (height - 145) / canvasHeight);
+        int verticalFit = Math.max(3, (height - 230) / canvasHeight);
         pixelSize = Math.max(3, Math.min(MAX_PIXEL_SIZE, Math.min(horizontalFit, verticalFit)));
         canvasX = (width - canvasWidth * pixelSize) / 2;
         canvasY = 48;
         paletteY = canvasY + canvasHeight * pixelSize + 10;
 
+        int toolStart = width / 2 - 217;
         addDrawableChild(ButtonWidget.builder(Text.literal("붓"), button -> {
             bucketTool = false; backgroundMode = false; textTool = false;
-        }).dimensions(width / 2 - 190, paletteY + 23, 70, 20).build());
-        addDrawableChild(ButtonWidget.builder(Text.literal("채우기 도구"), button -> {
+        }).dimensions(toolStart, paletteY + 23, 52, 20).build());
+        addDrawableChild(ButtonWidget.builder(Text.literal("채우기"), button -> {
             bucketTool = !bucketTool; backgroundMode = false; textTool = false;
-            button.setMessage(Text.literal(bucketTool ? "채우기: 켜짐" : "채우기: 꺼짐"));
-        }).dimensions(width / 2 - 115, paletteY + 23, 100, 20).build());
-        addDrawableChild(ButtonWidget.builder(Text.literal("배경색 지정"), button -> {
+            button.setMessage(Text.literal(bucketTool ? "채우기 ON" : "채우기"));
+        }).dimensions(toolStart + 57, paletteY + 23, 72, 20).build());
+        addDrawableChild(ButtonWidget.builder(Text.literal("배경색"), button -> {
             backgroundMode = !backgroundMode; bucketTool = false; textTool = false;
-            button.setMessage(Text.literal(backgroundMode ? "배경색 선택 중" : "배경색 지정"));
-        }).dimensions(width / 2 - 10, paletteY + 23, 100, 20).build());
+            button.setMessage(Text.literal(backgroundMode ? "배경색 선택 중" : "배경색"));
+        }).dimensions(toolStart + 134, paletteY + 23, 72, 20).build());
         addDrawableChild(ButtonWidget.builder(Text.literal("글씨 도구"), button -> {
             textTool = !textTool; bucketTool = false; backgroundMode = false;
-            button.setMessage(Text.literal(textTool ? "글씨 도구: 켜짐" : "글씨 도구"));
-        }).dimensions(width / 2 + 95, paletteY + 23, 95, 20).build());
+            button.setMessage(Text.literal(textTool ? "글씨 ON" : "글씨 도구"));
+        }).dimensions(toolStart + 211, paletteY + 23, 78, 20).build());
 
         textField = new TextFieldWidget(textRenderer, width / 2 - 145, paletteY + 50,
-                290, 20, Text.literal("걸개 글씨 입력"));
+                250, 20, Text.literal("걸개 글씨 입력"));
         textField.setMaxLength(32);
-        textField.setPlaceholder(Text.literal("한글과 띄어쓰기를 입력하세요"));
+        textField.setPlaceholder(Text.literal("한글·영문·띄어쓰기"));
         textField.setText(textInput);
         textField.setChangedListener(value -> textInput = value);
         addDrawableChild(textField);
         addDrawableChild(ButtonWidget.builder(Text.literal("A−"), button -> {
             textSize = Math.max(6, textSize - 1);
-        }).dimensions(width / 2 + 151, paletteY + 50, 28, 20).build());
+        }).dimensions(width / 2 + 111, paletteY + 50, 28, 20).build());
         addDrawableChild(ButtonWidget.builder(Text.literal("A+"), button -> {
             textSize = Math.min(18, textSize + 1);
-        }).dimensions(width / 2 + 183, paletteY + 50, 28, 20).build());
+        }).dimensions(width / 2 + 143, paletteY + 50, 28, 20).build());
+
+        designNameField = new TextFieldWidget(textRenderer, width / 2 - 145,
+                Math.min(paletteY + 98, height - 58), 290, 20, Text.literal("도안 이름"));
+        designNameField.setMaxLength(48);
+        designNameField.setPlaceholder(Text.literal("저장할 도안 이름 (예: 전북 응원기)"));
+        addDrawableChild(designNameField);
+
+        int actionY = height - 28;
+        int actionStart = width / 2 - 190;
         addDrawableChild(ButtonWidget.builder(Text.literal("도안 저장"), button -> saveDesign())
-                .dimensions(width / 2 - 105, height - 28, 100, 20).build());
+                .dimensions(actionStart, actionY, 88, 20).build());
+        addDrawableChild(ButtonWidget.builder(Text.literal("저장 도안 열기"), button -> openSavedDesign())
+                .dimensions(actionStart + 93, actionY, 100, 20).build());
+        addDrawableChild(ButtonWidget.builder(Text.literal("사진 불러오기"), button -> openImageChooser())
+                .dimensions(actionStart + 198, actionY, 100, 20).build());
         addDrawableChild(ButtonWidget.builder(Text.literal("전체 지우기"), button -> clearCanvas())
-                .dimensions(width / 2 + 5, height - 28, 100, 20).build());
+                .dimensions(actionStart + 303, actionY, 88, 20).build());
     }
+
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
@@ -122,10 +143,14 @@ public class FlagArtScreen extends Screen {
             }
         }
         String mode = textTool
-                ? "입력창에 한글·영문·띄어쓰기를 입력한 뒤 캔버스를 클릭하세요 · 글씨 크기 " + textSize
+                ? "입력창의 글씨를 캔버스에 찍으세요 · 글씨 크기 " + textSize
                 : backgroundMode ? "팔레트에서 배경색을 선택하세요"
-                : bucketTool ? "채울 영역을 클릭하세요" : "마우스로 자유롭게 그리세요";
+                : bucketTool ? "채울 영역을 클릭하세요" : "마우스로 그리거나 PNG/JPG 사진을 끌어 놓으세요";
         context.drawCenteredTextWithShadow(textRenderer, mode, width / 2, paletteY + 75, 0xFFFFFF);
+        if (!statusMessage.isEmpty()) {
+            context.drawCenteredTextWithShadow(textRenderer, statusMessage, width / 2,
+                    Math.min(paletteY + 88, height - 40), 0xFFDA7A);
+        }
         super.render(context, mouseX, mouseY, delta);
     }
 
@@ -165,6 +190,95 @@ public class FlagArtScreen extends Screen {
         } else if (bucketTool && allowBucket) floodFill(px, py, COLORS[selectedColor]);
         else if (!bucketTool) pixels[py][px] = COLORS[selectedColor];
         return true;
+    }
+
+    @Override
+    public void onFilesDropped(List<Path> paths) {
+        if (paths == null || paths.isEmpty()) return;
+        for (Path path : paths) {
+            if (importImage(path)) return;
+        }
+    }
+
+    private void openImageChooser() {
+        JFileChooser chooser = new JFileChooser();
+        chooser.setDialogTitle("깃발에 넣을 사진 선택");
+        chooser.setFileFilter(new FileNameExtensionFilter("이미지 파일 (PNG, JPG, JPEG, BMP)",
+                "png", "jpg", "jpeg", "bmp"));
+        chooser.setAcceptAllFileFilterUsed(false);
+        if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) {
+            importImage(chooser.getSelectedFile().toPath());
+        }
+    }
+
+    private void openSavedDesign() {
+        try {
+            Path directory = savedDesignDirectory();
+            Files.createDirectories(directory);
+            JFileChooser chooser = new JFileChooser(directory.toFile());
+            chooser.setDialogTitle("저장한 도안 불러오기");
+            chooser.setFileFilter(new FileNameExtensionFilter("PNG 도안", "png"));
+            chooser.setAcceptAllFileFilterUsed(false);
+            if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) {
+                importImage(chooser.getSelectedFile().toPath());
+                String fileName = chooser.getSelectedFile().getName();
+                int dot = fileName.lastIndexOf('.');
+                designNameField.setText(dot > 0 ? fileName.substring(0, dot) : fileName);
+            }
+        } catch (IOException exception) {
+            statusMessage = "저장 도안 폴더를 열지 못했습니다: " + exception.getMessage();
+        }
+    }
+
+    private boolean importImage(Path path) {
+        try {
+            if (path == null || !Files.isRegularFile(path)) return false;
+            String fileName = path.getFileName().toString().toLowerCase(Locale.ROOT);
+            if (!(fileName.endsWith(".png") || fileName.endsWith(".jpg")
+                    || fileName.endsWith(".jpeg") || fileName.endsWith(".bmp"))) return false;
+            BufferedImage source = ImageIO.read(path.toFile());
+            if (source == null) {
+                statusMessage = "이미지 파일을 읽을 수 없습니다.";
+                return false;
+            }
+            if ((long) source.getWidth() * source.getHeight() > 60_000_000L) {
+                statusMessage = "이미지가 너무 큽니다. 6000만 픽셀 이하 파일을 선택하세요.";
+                return false;
+            }
+
+            double scale = Math.max(canvasWidth / (double) source.getWidth(),
+                    canvasHeight / (double) source.getHeight());
+            int scaledWidth = Math.max(canvasWidth, (int) Math.ceil(source.getWidth() * scale));
+            int scaledHeight = Math.max(canvasHeight, (int) Math.ceil(source.getHeight() * scale));
+            BufferedImage scaled = new BufferedImage(scaledWidth, scaledHeight, BufferedImage.TYPE_INT_ARGB);
+            Graphics2D graphics = scaled.createGraphics();
+            graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+            graphics.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+            graphics.drawImage(source, 0, 0, scaledWidth, scaledHeight, null);
+            graphics.dispose();
+
+            int cropX = Math.max(0, (scaledWidth - canvasWidth) / 2);
+            int cropY = Math.max(0, (scaledHeight - canvasHeight) / 2);
+            for (int y = 0; y < canvasHeight; y++) {
+                for (int x = 0; x < canvasWidth; x++) {
+                    pixels[y][x] = scaled.getRGB(cropX + x, cropY + y);
+                }
+            }
+            statusMessage = "사진 적용 완료: " + path.getFileName();
+            if (designNameField != null && designNameField.getText().isBlank()) {
+                String base = path.getFileName().toString();
+                int dot = base.lastIndexOf('.');
+                designNameField.setText(dot > 0 ? base.substring(0, dot) : base);
+            }
+            return true;
+        } catch (IOException | RuntimeException exception) {
+            statusMessage = "사진 불러오기 실패: " + exception.getMessage();
+            return false;
+        }
+    }
+
+    private Path savedDesignDirectory() {
+        return FabricLoader.getInstance().getConfigDir().resolve("ultrasmod/designs");
     }
 
     private void floodFill(int startX, int startY, int replacement) {
@@ -239,6 +353,19 @@ public class FlagArtScreen extends Screen {
 
     private void saveDesign() {
         try {
+            Path libraryDirectory = savedDesignDirectory();
+            Files.createDirectories(libraryDirectory);
+            String requestedName = designNameField == null ? "" : designNameField.getText().trim();
+            String safeName = requestedName.replaceAll("[^\\p{L}\\p{N}_-]+", "_")
+                    .replaceAll("^\\.+|\\.+$", "");
+            if (safeName.isBlank()) {
+                safeName = "도안_" + java.time.LocalDateTime.now()
+                        .format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"));
+            }
+            if (safeName.length() > 48) safeName = safeName.substring(0, 48);
+            Path savedArtwork = libraryDirectory.resolve(safeName + ".png");
+            ImageIO.write(buildStaticCloth(), "PNG", savedArtwork.toFile());
+
             Path textureDir = textureDirectory();
             Files.createDirectories(textureDir);
             Path packRoot = FabricLoader.getInstance().getGameDir().resolve("resourcepacks/UltrasMod_Custom_Art");
@@ -252,15 +379,7 @@ public class FlagArtScreen extends Screen {
                     """);
             BufferedImage animation = buildFlutterSheet();
             ImageIO.write(animation, "PNG", textureDir.resolve(textureName() + ".png").toFile());
-            // The 3D renderer samples a single texture, while the saved artwork animation remains available separately.
-            BufferedImage staticCloth = new BufferedImage(canvasWidth, canvasHeight, BufferedImage.TYPE_INT_ARGB);
-            for (int y = 0; y < canvasHeight; y++) {
-                for (int x = 0; x < canvasWidth; x++) {
-                    staticCloth.setRGB(x, y, pixels[y][x]);
-                }
-            }
-            ImageIO.write(staticCloth, "PNG",
-                    textureDir.resolve(textureName() + "_static.png").toFile());
+            ImageIO.write(buildStaticCloth(), "PNG", textureDir.resolve(textureName() + "_static.png").toFile());
             Path metadata = textureDir.resolve(textureName() + ".png.mcmeta");
             String frameList = java.util.stream.IntStream.range(0, CLOTH_FRAME_COUNT)
                     .mapToObj(Integer::toString)
@@ -277,13 +396,21 @@ public class FlagArtScreen extends Screen {
                     }
                     """.formatted(canvasWidth, canvasHeight, frameList));
             if (client.player != null) client.player.sendMessage(Text.literal(
-                    "개별 도안 저장 완료. 리소스 팩 'UltrasMod_Custom_Art'를 켜고 F3+T를 눌러 적용하세요."
+                    "도안 저장 완료: config/ultrasmod/designs/" + safeName + ".png · 리소스 팩을 켜고 F3+T로 적용하세요."
             ), false);
             close();
         } catch (IOException exception) {
-            if (client.player != null)
-                client.player.sendMessage(Text.literal("도안 저장 실패: " + exception.getMessage()), false);
+            statusMessage = "도안 저장 실패: " + exception.getMessage();
+            if (client.player != null) client.player.sendMessage(Text.literal(statusMessage), false);
         }
+    }
+
+    private BufferedImage buildStaticCloth() {
+        BufferedImage staticCloth = new BufferedImage(canvasWidth, canvasHeight, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < canvasHeight; y++) {
+            for (int x = 0; x < canvasWidth; x++) staticCloth.setRGB(x, y, pixels[y][x]);
+        }
+        return staticCloth;
     }
 
     /**
