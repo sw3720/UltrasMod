@@ -251,8 +251,7 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
             float rootX = POLE_AXIS_X + ATTACHMENT_RADIUS * (float) Math.cos(roll);
             float rootZ = POLE_AXIS_Z - ATTACHMENT_RADIUS * (float) Math.sin(roll);
 
-            // Keep the cloth as one continuous sheet. A common fold angle swings the
-            // free edge behind the pole instead of pushing individual vertices into knots.
+            // A long, eased hanging phase keeps the cloth visibly loose and vertical.
             double droopCycle = motionPhase / (Math.PI * 2.0) + windSeed * 0.018;
             droopCycle -= Math.floor(droopCycle);
             double downAmount;
@@ -269,49 +268,63 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
                 downAmount = 0.0;
             }
 
-            // During the upstroke the whole flag rolls past the pole to its back side.
+            // The pole's upstroke pulls the loose edge around and behind it.
+            // The fold grows from the pinned seam to the free edge instead of
+            // rotating the entire sheet like a rigid board.
             double liftPhase = motionPhase - 0.34;
             double upstroke = moving ? Math.max(0.0, -Math.cos(liftPhase)) : 0.0;
             double foldAmount = upstroke * upstroke * (3.0 - 2.0 * upstroke);
-            double foldAngle = Math.toRadians(118.0) * foldAmount;
-            double droopAngle = Math.toRadians(48.0) * downAmount
-                    * (1.0 - 0.35 * foldAmount);
-            double heading = roll + foldAngle;
+            double maximumFold = Math.toRadians(145.0);
+            double maximumDroop = Math.toRadians(68.0) * downAmount
+                    * (1.0 - 0.30 * foldAmount);
 
-            float axisX = (float) Math.cos(heading);
-            float axisZ = (float) -Math.sin(heading);
-            // Perpendicular to the main cloth direction: only small ripples use this axis.
-            float normalX = (float) Math.sin(heading);
-            float normalZ = (float) Math.cos(heading);
-            float horizontalReach = (float) Math.cos(droopAngle);
-            float verticalDrop = (float) Math.sin(droopAngle);
+            float gust = moving
+                    ? 0.72f + 0.28f * (float) Math.sin(time * 0.57 + windSeed)
+                    : 0.0f;
 
             for (int x = 1; x < GRID; x++) {
                 float u = x / (float) CLOTH_SEGMENTS;
-                float shapedU = u * u;
+                float shapedU = (float) Math.pow(u, 1.12);
+                double foldEnvelope = shapedU * shapedU * (3.0 - 2.0 * shapedU);
+                double localFold = maximumFold * foldAmount * foldEnvelope;
+
                 for (int y = 0; y < GRID; y++) {
                     float v = y / (float) CLOTH_SEGMENTS;
-                    double wavePhase = time * (2.45 * windSpeed) - u * 5.7
-                            + v * 1.65 + windSeed;
-                    float gust = moving
-                            ? 0.55f + 0.45f * (float) Math.sin(time * 0.58 + windSeed)
+                    double wavePhase = time * (4.1 * windSpeed) - u * 7.6
+                            + v * 2.0 + windSeed;
+                    double secondaryPhase = time * (2.65 * windSpeed) - u * 4.1
+                            - v * 1.35 + windSeed * 0.63;
+
+                    // Small progressive twist and broad billows make the cloth read as fabric.
+                    double localWaveFold = moving
+                            ? Math.sin(wavePhase) * Math.toRadians(10.0) * shapedU
+                            : 0.0;
+                    double heading = roll + localFold + localWaveFold;
+                    float axisX = (float) Math.cos(heading);
+                    float axisZ = (float) -Math.sin(heading);
+                    float normalX = (float) Math.sin(heading);
+                    float normalZ = (float) Math.cos(heading);
+
+                    double localDroop = maximumDroop * Math.pow(u, 0.72);
+                    float horizontalReach = (float) Math.cos(localDroop);
+                    float verticalDrop = (float) Math.sin(localDroop);
+
+                    float billow = moving
+                            ? (float) ((Math.sin(wavePhase) * 0.62
+                                + Math.sin(secondaryPhase) * 0.23) * gust * shapedU)
                             : 0.0f;
-                    float ripple = moving
-                            ? ((float) Math.sin(wavePhase) * 0.14f
-                                + (float) Math.sin(wavePhase * 0.61 + 1.3) * 0.07f)
-                                * gust * shapedU
-                            : 0.0f;
-                    float flutterY = moving
-                            ? (float) Math.sin(wavePhase * 0.72 + 0.8) * 0.055f * u
+                    float verticalRipple = moving
+                            ? (float) ((Math.sin(wavePhase * 0.78 + 0.9) * 0.22
+                                + Math.cos(secondaryPhase * 0.86) * 0.10) * gust * shapedU)
                             : 0.0f;
 
                     float reach = u * FLAG_WIDTH * horizontalReach;
                     float drop = u * FLAG_WIDTH * verticalDrop;
                     float baseY = CLOTH_BOTTOM + FLAG_HEIGHT * (1.0f - v);
 
-                    position[x][y][0] = rootX + reach * axisX + ripple * normalX;
-                    position[x][y][1] = baseY - drop + flutterY;
-                    position[x][y][2] = rootZ + reach * axisZ + ripple * normalZ;
+                    position[x][y][0] = rootX + reach * axisX + billow * normalX;
+                    position[x][y][1] = baseY - drop + verticalRipple;
+                    position[x][y][2] = rootZ + reach * axisZ + billow * normalZ;
                 }
             }
         }
