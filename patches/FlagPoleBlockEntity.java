@@ -13,7 +13,8 @@ import net.minecraft.util.math.BlockPos;
 
 /** Stores the individually phased, hand-waved motion of a supporter flag. */
 public class FlagPoleBlockEntity extends BlockEntity {
-    private boolean swinging = true;\n    private int customDesignId;
+    private boolean swinging = true;
+    private int customDesignId;
 
     public FlagPoleBlockEntity(BlockPos pos, BlockState state) {
         super(UltrasMod.FLAG_POLE_BLOCK_ENTITY, pos, state);
@@ -94,13 +95,15 @@ public class FlagPoleBlockEntity extends BlockEntity {
     @Override
     protected void writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
         super.writeNbt(nbt, registries);
-        nbt.putBoolean("Swinging", swinging);\n        nbt.putInt("CustomDesignId", customDesignId);
+        nbt.putBoolean("Swinging", swinging);
+        nbt.putInt("CustomDesignId", customDesignId);
     }
 
     @Override
     protected void readNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
         super.readNbt(nbt, registries);
-        swinging = !nbt.contains("Swinging") || nbt.getBoolean("Swinging");\n        customDesignId = Math.max(0, nbt.getInt("CustomDesignId"));
+        swinging = !nbt.contains("Swinging") || nbt.getBoolean("Swinging");
+        customDesignId = Math.max(0, nbt.getInt("CustomDesignId"));
     }
 
     @Override
