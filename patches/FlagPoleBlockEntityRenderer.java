@@ -157,48 +157,48 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
 
         private void update(double phase, boolean moving) {
             double p = phase;
-            float rootX = POLE_AXIS_X + ATTACHMENT_RADIUS;
             for (int x = 0; x < GRID; x++) {
                 float u = x / (float) SEGMENTS;
+                double widthProgress = Math.pow(u, 1.12);
                 double u2 = u * u;
                 for (int y = 0; y < GRID; y++) {
                     float v = y / (float) SEGMENTS;
 
-                    // The wave travels from the pole to the free edge with an irregular lag.
-                    double local = p - u * 0.92
-                            + 0.13 * Math.sin(p * 0.43 + u * 1.9)
-                            + 0.045 * Math.sin(p * 1.17 - u * 2.6);
-                    double centerLift = moving
-                            ? u * (1.48 * Math.sin(local)
-                                + 0.24 * Math.sin(local * 1.73 + 0.8))
+                    // The cloth remains upright. Motion is rotation around the vertical
+                    // flagpole axis, not a flip around the cloth's own horizontal axis.
+                    // More of the rotation is accumulated toward the free edge, so the
+                    // outer edge travels past the pole and onto its opposite side.
+                    double local = p - u * 0.78
+                            + 0.12 * Math.sin(p * 0.41 + u * 1.8)
+                            + 0.045 * Math.sin(p * 1.19 - u * 2.4);
+                    double sweep = moving
+                            ? (2.62 * Math.sin(local)
+                                + 0.23 * Math.sin(local * 2.0 + 0.62)
+                                + 0.07 * Math.sin(local * 0.47 + 1.1))
                             : 0.0;
-                    double centerDepth = moving
-                            ? u * (0.72 * Math.sin(2.0 * local + 0.58
-                                + 0.13 * Math.sin(local * 0.47)))
-                            : 0.0;
+                    double angle = sweep * widthProgress;
 
-                    // The height axis rolls in the vertical/depth plane, flipping the cloth
-                    // from its front to its back as the free edge completes the tall loop.
-                    double twist = moving
-                            ? Math.PI * 0.985 * u * Math.sin(local
-                                + 0.18 * Math.sin(p * 0.37 + u * 2.1))
+                    // The free end rises and falls slightly while sweeping around the pole.
+                    // This keeps a loose hand-waved rhythm without turning the cloth upside down.
+                    double lift = moving
+                            ? u * (0.32 * Math.sin(local * 2.0 + 0.55)
+                                + 0.10 * Math.sin(local * 3.17 - 0.7))
+                            : 0.0;
+                    double radialRipple = moving
+                            ? u2 * (0.10 * Math.sin(local * 1.7 + v * 2.3)
+                                + 0.035 * Math.sin(local * 2.8 - v * 3.1))
                             : 0.0;
                     double vertical = (0.5 - v) * FLAG_HEIGHT;
                     double foldY = moving
-                            ? u2 * (0.11 * Math.sin(local * 2.35 - u * 3.7 + v * 2.0)
-                                + 0.045 * Math.sin(p * 3.4 - u * 6.2 + v * 4.1))
-                            : 0.0;
-                    double foldZ = moving
-                            ? u2 * (0.15 * Math.sin(local * 1.67 - u * 3.1 + v * 3.3)
-                                + 0.06 * Math.sin(local * 2.73 + u * 4.2 + v * 1.8))
+                            ? u2 * (0.075 * Math.sin(local * 2.35 + v * 2.0)
+                                + 0.035 * Math.sin(p * 3.4 - u * 6.2 + v * 4.1))
                             : 0.0;
 
-                    points[x][y][0] = rootX + u * FLAG_WIDTH
-                            + (moving ? (float) (u2 * 0.11 * Math.sin(local + v * 1.4)) : 0.0f);
+                    double radius = ATTACHMENT_RADIUS + u * FLAG_WIDTH + radialRipple;
+                    points[x][y][0] = (float) (POLE_AXIS_X + radius * Math.cos(angle));
                     points[x][y][1] = (float) (CLOTH_BOTTOM + FLAG_HEIGHT * 0.5
-                            + centerLift + vertical * Math.cos(twist) + foldY);
-                    points[x][y][2] = (float) (POLE_AXIS_Z
-                            + centerDepth + vertical * Math.sin(twist) + foldZ);
+                            + vertical + lift + foldY);
+                    points[x][y][2] = (float) (POLE_AXIS_Z + radius * Math.sin(angle));
                 }
             }
         }
