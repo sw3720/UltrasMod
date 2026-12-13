@@ -26,10 +26,10 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
     private static final int FLAG_WIDTH = 5;
     private static final int FLAG_HEIGHT = 5;
     private static final float CLOTH_BOTTOM = 7.5f;
-    private static final float POLE_HEIGHT = 12.5f;
+    private static final float POLE_HEIGHT = 12.5f;\n    private static final float POLE_BOTTOM = -2.0f;
     private static final float PIVOT_X = 0.41f;
     private static final float PIVOT_Z = 0.50f;
-    private static final int SEGMENTS = 20;
+    private static final int SEGMENTS = 36;
     private static final int GRID = SEGMENTS + 1;
     private static final float POLE_AXIS_X = 0.41f;
     private static final float POLE_AXIS_Z = 0.50f;
@@ -210,13 +210,13 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
                                 + 0.065 * Math.sin(foldPhase * 2.05 - u * 2.8))
                             : 0.0;
                     double flutterX = moving
-                            ? u3 * (0.06 * Math.sin(foldPhase * 1.85 + v * 2.3))
+                            ? u3 * (0.085 * Math.sin(foldPhase * 1.85 + v * 2.3))
                             : 0.0;
 
                     double localPitch = pitch
-                            + (moving ? u2 * 0.065 * Math.sin(foldPhase * 1.25 + 0.7) : 0.0);
+                            + (moving ? u2 * 0.095 * Math.sin(foldPhase * 1.25 + 0.7) : 0.0);
                     double localYaw = yaw
-                            + (moving ? u2 * 0.075 * Math.sin(foldPhase * 1.55 - 0.3) : 0.0);
+                            + (moving ? u2 * 0.11 * Math.sin(foldPhase * 1.55 - 0.3) : 0.0);
 
                     double widthX = Math.cos(localPitch) * Math.cos(localYaw);
                     double widthY = Math.sin(localPitch);
