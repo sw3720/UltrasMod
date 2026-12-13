@@ -75,7 +75,7 @@ public class SupporterCanvasItem extends BlockItem {
 
         int designId;
         try {
-            designId = reserveDesignSlot();
+            designId = reserveDesignSlot(isLargeFlag);
         } catch (IOException | NumberFormatException exception) {
             if (context.getPlayer() != null) context.getPlayer().sendMessage(
                     Text.literal("깃발 디자인 슬롯 저장 실패: " + exception.getMessage()), false);
@@ -112,11 +112,11 @@ public class SupporterCanvasItem extends BlockItem {
         return ActionResult.CONSUME;
     }
 
-    private static int reserveDesignSlot() throws IOException {
+    private static int reserveDesignSlot(boolean unlimitedFlag) throws IOException {
         Path counter = FabricLoader.getInstance().getConfigDir().resolve("ultrasmod-design-slot.txt");
         Files.createDirectories(counter.getParent());
         int next = Files.exists(counter) ? Integer.parseInt(Files.readString(counter).trim()) : 0;
-        // Flag designs are stored on their own block entity and can use unbounded IDs.\n        // The legacy 64-slot cap only remains relevant to multi-block banners.\n        if (next >= BANNER_DESIGN_SLOTS) return -1;
+        // Flag designs are stored on their own block entity and can use unbounded IDs.\n        // The legacy 64-slot cap only remains relevant to multi-block banners.\n        if (!unlimitedFlag && next >= BANNER_DESIGN_SLOTS) return -1;
         Files.writeString(counter, Integer.toString(next + 1));
         return next;
     }
