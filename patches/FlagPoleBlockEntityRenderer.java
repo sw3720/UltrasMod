@@ -14,8 +14,6 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.RotationAxis;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
 
@@ -32,7 +30,6 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
     private static final float PIVOT_X = 0.41f;
     private static final float PIVOT_Z = 0.50f;
     private static final int CLOTH_SEGMENTS = 14;
-    private static final int CLOTH_SOLVER_ITERATIONS = 7;
     private static final Map<FlagPoleBlockEntity, ClothSimulation> CLOTH_SIMULATIONS =
             new WeakHashMap<>();
 
@@ -172,8 +169,6 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
         private static final float DAMPING = 0.989f;
 
         private final float[][][] position = new float[GRID][GRID][3];
-        private final float[][][] previous = new float[GRID][GRID][3];
-        private final List<ClothLink> links = new ArrayList<>();
         private final double windSeed;
         private final double windSpeed;
         private boolean initialized;
@@ -190,43 +185,6 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
             mixed ^= mixed >>> 33;
             windSeed = ((mixed >>> 11) * 0x1.0p-53) * Math.PI * 2.0;
             windSpeed = 0.88 + (((mixed >>> 17) & 0xffffL) / 65535.0) * 0.32;
-            buildLinks();
-        }
-
-        private void buildLinks() {
-            float dx = FLAG_WIDTH / (float) CLOTH_SEGMENTS;
-            float dy = FLAG_HEIGHT / (float) CLOTH_SEGMENTS;
-            float diagonal = (float) Math.sqrt(dx * dx + dy * dy);
-
-            // Structural links let the cloth bend while keeping the overall sheet intact.
-            for (int x = 0; x < CLOTH_SEGMENTS; x++) {
-                for (int y = 0; y < GRID; y++) {
-                    links.add(new ClothLink(x, y, x + 1, y, dx, 0.88f));
-                }
-            }
-            for (int x = 0; x < GRID; x++) {
-                for (int y = 0; y < CLOTH_SEGMENTS; y++) {
-                    if (x != 0) links.add(new ClothLink(x, y, x, y + 1, dy, 0.90f));
-                }
-            }
-            for (int x = 0; x < CLOTH_SEGMENTS; x++) {
-                for (int y = 0; y < CLOTH_SEGMENTS; y++) {
-                    links.add(new ClothLink(x, y, x + 1, y + 1, diagonal, 0.66f));
-                    links.add(new ClothLink(x + 1, y, x, y + 1, diagonal, 0.66f));
-                }
-            }
-
-            // Softer bend links stop the surface from behaving like a rigid board.
-            for (int x = 0; x + 2 <= CLOTH_SEGMENTS; x++) {
-                for (int y = 0; y < GRID; y++) {
-                    links.add(new ClothLink(x, y, x + 2, y, dx * 2.0f, 0.20f));
-                }
-            }
-            for (int x = 1; x < GRID; x++) {
-                for (int y = 0; y + 2 <= CLOTH_SEGMENTS; y++) {
-                    links.add(new ClothLink(x, y, x, y + 2, dy * 2.0f, 0.20f));
-                }
-            }
         }
 
         private void initialize(double time, float rollDegrees, double motionPhase) {
@@ -242,7 +200,6 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
                     position[x][y][0] = rootX + u * FLAG_WIDTH * directionX;
                     position[x][y][1] = CLOTH_BOTTOM + FLAG_HEIGHT * (1.0f - v);
                     position[x][y][2] = rootZ + u * FLAG_WIDTH * directionZ;
-                    System.arraycopy(position[x][y], 0, previous[x][y], 0, 3);
                 }
             }
             initialized = true;
@@ -269,7 +226,7 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
                 double stepPhase = lastMotionPhase + (motionPhase - lastMotionPhase) * alpha;
                 movePinnedEdge(stepRoll);
                 integrate(dt, stepTime, stepRoll, stepPhase, moving);
-                solveLinks();
+                // The cloth is deformed as one coherent sheet to prevent mesh inversion.
             }
             lastTime = time;
             lastRoll = rollDegrees;
@@ -281,8 +238,6 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
             float rootX = POLE_AXIS_X + ATTACHMENT_RADIUS * (float) Math.cos(angle);
             float rootZ = POLE_AXIS_Z - ATTACHMENT_RADIUS * (float) Math.sin(angle);
             for (int y = 0; y < GRID; y++) {
-                // Keep the old anchor position in the previous buffer so pole motion transfers momentum.
-                System.arraycopy(position[0][y], 0, previous[0][y], 0, 3);
                 position[0][y][0] = rootX;
                 position[0][y][1] = CLOTH_BOTTOM
                         + FLAG_HEIGHT * (1.0f - y / (float) CLOTH_SEGMENTS);
@@ -292,144 +247,71 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
 
         private void integrate(float dt, double time, float rollDegrees,
                                double motionPhase, boolean moving) {
-            float dtSquared = dt * dt;
-            float damping = (float) Math.pow(DAMPING, dt * 60.0);
-            float angle = (float) Math.toRadians(rollDegrees);
-            float directionX = (float) Math.cos(angle);
-            float directionZ = -(float) Math.sin(angle);
-            float rootX = POLE_AXIS_X + ATTACHMENT_RADIUS * directionX;
-            float rootZ = POLE_AXIS_Z + ATTACHMENT_RADIUS * directionZ;
+            float roll = (float) Math.toRadians(rollDegrees);
+            float rootX = POLE_AXIS_X + ATTACHMENT_RADIUS * (float) Math.cos(roll);
+            float rootZ = POLE_AXIS_Z - ATTACHMENT_RADIUS * (float) Math.sin(roll);
+
+            // Keep the cloth as one continuous sheet. A common fold angle swings the
+            // free edge behind the pole instead of pushing individual vertices into knots.
+            double droopCycle = motionPhase / (Math.PI * 2.0) + windSeed * 0.018;
+            droopCycle -= Math.floor(droopCycle);
+            double downAmount;
+            if (droopCycle < 0.14) {
+                double t = droopCycle / 0.14;
+                downAmount = t * t * (3.0 - 2.0 * t);
+            } else if (droopCycle < 0.76) {
+                downAmount = 1.0;
+            } else if (droopCycle < 0.90) {
+                double t = (droopCycle - 0.76) / 0.14;
+                double eased = t * t * (3.0 - 2.0 * t);
+                downAmount = 1.0 - eased;
+            } else {
+                downAmount = 0.0;
+            }
+
+            // During the upstroke the whole flag rolls past the pole to its back side.
+            double liftPhase = motionPhase - 0.34;
+            double upstroke = moving ? Math.max(0.0, -Math.cos(liftPhase)) : 0.0;
+            double foldAmount = upstroke * upstroke * (3.0 - 2.0 * upstroke);
+            double foldAngle = Math.toRadians(118.0) * foldAmount;
+            double droopAngle = Math.toRadians(48.0) * downAmount
+                    * (1.0 - 0.35 * foldAmount);
+            double heading = roll + foldAngle;
+
+            float axisX = (float) Math.cos(heading);
+            float axisZ = (float) -Math.sin(heading);
+            // Perpendicular to the main cloth direction: only small ripples use this axis.
+            float normalX = (float) Math.sin(heading);
+            float normalZ = (float) Math.cos(heading);
+            float horizontalReach = (float) Math.cos(droopAngle);
+            float verticalDrop = (float) Math.sin(droopAngle);
 
             for (int x = 1; x < GRID; x++) {
                 float u = x / (float) CLOTH_SEGMENTS;
-                float shapedU = (float) Math.pow(u, 1.18);
-                float baseX = rootX + u * FLAG_WIDTH * directionX;
-                float baseZ = rootZ + u * FLAG_WIDTH * directionZ;
-
+                float shapedU = u * u;
                 for (int y = 0; y < GRID; y++) {
                     float v = y / (float) CLOTH_SEGMENTS;
-                    float baseY = CLOTH_BOTTOM + FLAG_HEIGHT * (1.0f - v);
-                    float px = position[x][y][0];
-                    float py = position[x][y][1];
-                    float pz = position[x][y][2];
-                    float oldX = previous[x][y][0];
-                    float oldY = previous[x][y][1];
-                    float oldZ = previous[x][y][2];
-
-                    float vx = (px - oldX) * damping;
-                    float vy = (py - oldY) * damping;
-                    float vz = (pz - oldZ) * damping;
-
-                    // The cloth rotates down toward a near-vertical hanging position.
-                    // The eased cycle has a long bottom plateau so it remains visibly down.
-                    double droopCycle = motionPhase / (Math.PI * 2.0)
-                            + windSeed * 0.018 + u * 0.012;
-                    droopCycle -= Math.floor(droopCycle);
-                    double downAmount;
-                    if (droopCycle < 0.14) {
-                        double t = droopCycle / 0.14;
-                        downAmount = t * t * (3.0 - 2.0 * t);
-                    } else if (droopCycle < 0.76) {
-                        downAmount = 1.0;
-                    } else if (droopCycle < 0.90) {
-                        double t = (droopCycle - 0.76) / 0.14;
-                        double eased = t * t * (3.0 - 2.0 * t);
-                        downAmount = 1.0 - eased;
-                    } else {
-                        downAmount = 0.0;
-                    }
-
-                    // Nearly vertical hang, held low for most of the waving cycle.
-                    double droopAngle = Math.toRadians(89.0) * downAmount;
-                    double horizontalReach = Math.cos(droopAngle);
-                    double verticalDrop = Math.sin(droopAngle);
-                    float targetX = rootX + (float) (u * FLAG_WIDTH * horizontalReach * directionX);
-                    float targetY = baseY - (float) (u * FLAG_WIDTH * verticalDrop);
-                    float targetZ = rootZ + (float) (u * FLAG_WIDTH * horizontalReach * directionZ);
-
-                    // A smaller trailing kick is layered over the vertical drop.
-                    double liftPhase = motionPhase - 0.34 - u * 0.76;
-                    double upstroke = Math.max(0.0, -Math.cos(liftPhase));
-                    targetZ -= (float) (1.10 * upstroke * shapedU);
-
-                    double windPhase = time * (2.25 * windSpeed) - u * 6.8
-                            + v * 1.7 + windSeed;
+                    double wavePhase = time * (2.45 * windSpeed) - u * 5.7
+                            + v * 1.65 + windSeed;
                     float gust = moving
-                            ? 0.68f + 0.32f * (float) Math.sin(time * 0.62 + windSeed) : 0.0f;
-                    float windZ = moving
-                            ? ((float) Math.sin(windPhase) * 18.0f
-                                + (float) Math.sin(windPhase * 1.72 + v * 0.8) * 5.0f
-                                + (float) Math.cos(time * 0.73 + v * 2.3 + windSeed) * 5.5f) * gust
+                            ? 0.55f + 0.45f * (float) Math.sin(time * 0.58 + windSeed)
                             : 0.0f;
-                    float windX = moving
-                            ? (float) Math.sin(time * 1.82 + v * 2.6 - u * 1.3 + windSeed) * 2.3f
+                    float ripple = moving
+                            ? ((float) Math.sin(wavePhase) * 0.14f
+                                + (float) Math.sin(wavePhase * 0.61 + 1.3) * 0.07f)
+                                * gust * shapedU
                             : 0.0f;
                     float flutterY = moving
-                            ? (float) (Math.sin(windPhase * 0.72) * 1.2
-                                + Math.cos(time * 2.1 + u * 3.3 + windSeed) * 0.65)
+                            ? (float) Math.sin(wavePhase * 0.72 + 0.8) * 0.055f * u
                             : 0.0f;
 
-                    float currentX = px - targetX;
-                    float currentY = py - targetY;
-                    float currentZ = pz - targetZ;
-                    float velocityX = vx / Math.max(dt, 1.0E-4f);
-                    float velocityY = vy / Math.max(dt, 1.0E-4f);
-                    float velocityZ = vz / Math.max(dt, 1.0E-4f);
-                    float loopAccelerationX = moving
-                            ? -24.0f * currentX - 6.0f * velocityX : 0.0f;
-                    float loopAccelerationY = moving
-                            ? -24.0f * currentY - 6.0f * velocityY : 0.0f;
-                    float loopAccelerationZ = moving
-                            ? -24.0f * currentZ - 6.0f * velocityZ : 0.0f;
+                    float reach = u * FLAG_WIDTH * horizontalReach;
+                    float drop = u * FLAG_WIDTH * verticalDrop;
+                    float baseY = CLOTH_BOTTOM + FLAG_HEIGHT * (1.0f - v);
 
-                    float gravity = moving ? -1.0f : 0.0f;
-                    float accelerationX = windX * (0.18f + 0.82f * u) + loopAccelerationX;
-                    float accelerationY = gravity + flutterY + loopAccelerationY;
-                    float accelerationZ = windZ * (0.18f + 0.82f * u) + loopAccelerationZ;
-
-                    previous[x][y][0] = px;
-                    previous[x][y][1] = py;
-                    previous[x][y][2] = pz;
-                    position[x][y][0] = px + vx + accelerationX * dtSquared;
-                    position[x][y][1] = py + vy + accelerationY * dtSquared;
-                    position[x][y][2] = pz + vz + accelerationZ * dtSquared;
-                }
-            }
-        }
-
-        private void solveLinks() {
-            for (int iteration = 0; iteration < CLOTH_SOLVER_ITERATIONS; iteration++) {
-                for (ClothLink link : links) {
-                    float[] a = position[link.ax][link.ay];
-                    float[] b = position[link.bx][link.by];
-                    float dx = b[0] - a[0];
-                    float dy = b[1] - a[1];
-                    float dz = b[2] - a[2];
-                    float distanceSquared = dx * dx + dy * dy + dz * dz;
-                    if (distanceSquared < 1.0E-8f) continue;
-                    float distance = (float) Math.sqrt(distanceSquared);
-                    float correction = (distance - link.restLength) / distance * link.stiffness;
-
-                    boolean aPinned = link.ax == 0;
-                    boolean bPinned = link.bx == 0;
-                    if (aPinned && bPinned) continue;
-                    if (aPinned) {
-                        b[0] -= dx * correction;
-                        b[1] -= dy * correction;
-                        b[2] -= dz * correction;
-                    } else if (bPinned) {
-                        a[0] += dx * correction;
-                        a[1] += dy * correction;
-                        a[2] += dz * correction;
-                    } else {
-                        float half = correction * 0.5f;
-                        a[0] += dx * half;
-                        a[1] += dy * half;
-                        a[2] += dz * half;
-                        b[0] -= dx * half;
-                        b[1] -= dy * half;
-                        b[2] -= dz * half;
-                    }
+                    position[x][y][0] = rootX + reach * axisX + ripple * normalX;
+                    position[x][y][1] = baseY - drop + flutterY;
+                    position[x][y][2] = rootZ + reach * axisZ + ripple * normalZ;
                 }
             }
         }
@@ -474,9 +356,6 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
                 }
             }
         }
-    }
-
-    private record ClothLink(int ax, int ay, int bx, int by, float restLength, float stiffness) {
     }
 
     @Override
