@@ -72,16 +72,17 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
         float poleTiltZ = moving ? entity.getSwingSideAngle(tickDelta) : 0.0f;
         double time = entity.getWorld() == null ? 0.0
                 : (entity.getWorld().getTime() + tickDelta) / 20.0;
+        double motionPhase = moving ? entity.getMotionPhase(tickDelta) : 0.0;
 
         float poleVerticalOffset = moving
-                ? (float) (-0.92 * Math.sin(entity.getMotionPhase(tickDelta))
-                    - 0.11 * Math.sin(2.07 * entity.getMotionPhase(tickDelta) + 0.4)
-                    + 0.06 * Math.sin(0.51 * entity.getMotionPhase(tickDelta) + 1.2))
+                ? (float) (-0.92 * Math.sin(motionPhase)
+                    - 0.11 * Math.sin(2.07 * motionPhase + 0.4)
+                    + 0.06 * Math.sin(0.51 * motionPhase + 1.2))
                 : 0.0f;
 
         ClothSimulation simulation = CLOTH_SIMULATIONS.computeIfAbsent(
                 entity, ignored -> new ClothSimulation(entity.getPos().asLong()));
-        simulation.update(time, poleRoll, moving);
+        simulation.update(time, poleRoll, motionPhase, moving);
 
         // Facing transform shared by the pole and the complete cloth surface.
         matrices.push();
@@ -177,6 +178,7 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
         private final double windSpeed;
         private boolean initialized;
         private double lastTime;
+        private double lastMotionPhase;
         private float lastRoll;
 
         private ClothSimulation(long blockSeed) {
@@ -227,7 +229,7 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
             }
         }
 
-        private void initialize(double time, float rollDegrees) {
+        private void initialize(double time, float rollDegrees, double motionPhase) {
             float angle = (float) Math.toRadians(rollDegrees);
             float directionX = (float) Math.cos(angle);
             float directionZ = -(float) Math.sin(angle);
@@ -246,11 +248,12 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
             initialized = true;
             lastTime = time;
             lastRoll = rollDegrees;
+            lastMotionPhase = motionPhase;
         }
 
-        private void update(double time, float rollDegrees, boolean moving) {
+        private void update(double time, float rollDegrees, double motionPhase, boolean moving) {
             if (!initialized || time < lastTime) {
-                initialize(time, rollDegrees);
+                initialize(time, rollDegrees, motionPhase);
                 return;
             }
 
@@ -263,12 +266,14 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
                 float alpha = (step + 1.0f) / steps;
                 float stepRoll = lastRoll + (rollDegrees - lastRoll) * alpha;
                 double stepTime = lastTime + elapsed * alpha;
+                double stepPhase = lastMotionPhase + (motionPhase - lastMotionPhase) * alpha;
                 movePinnedEdge(stepRoll);
-                integrate(dt, stepTime, stepRoll, moving);
+                integrate(dt, stepTime, stepRoll, stepPhase, moving);
                 solveLinks();
             }
             lastTime = time;
             lastRoll = rollDegrees;
+            lastMotionPhase = motionPhase;
         }
 
         private void movePinnedEdge(float rollDegrees) {
@@ -285,7 +290,8 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
             }
         }
 
-        private void integrate(float dt, double time, float rollDegrees, boolean moving) {
+        private void integrate(float dt, double time, float rollDegrees,
+                               double motionPhase, boolean moving) {
             float dtSquared = dt * dt;
             float damping = (float) Math.pow(DAMPING, dt * 60.0);
             float angle = (float) Math.toRadians(rollDegrees);
@@ -314,12 +320,22 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
                     float vy = (py - oldY) * damping;
                     float vz = (pz - oldZ) * damping;
 
-                    double loopPhase = time * (0.96 * windSpeed) + windSeed
-                            - u * 0.56 + (v - 0.5) * 0.20;
+                    // The flag cloth deliberately trails the pole's upstroke.
+                    // The delayed phase travels from the attachment seam to the free edge.
+                    double lagPhase = motionPhase - 0.72 - u * 0.58
+                            + (v - 0.5) * 0.10 + windSeed * 0.035;
                     float loopY = moving
-                            ? (float) (2.65 * Math.sin(loopPhase) * shapedU) : 0.0f;
+                            ? (float) (3.15 * Math.sin(lagPhase) * shapedU) : 0.0f;
+
+                    // Upstroke occurs while the pole's vertical offset is rising.
+                    // Pull the cloth backward (negative local Z) first, then let its
+                    // inertia carry it through the return stroke instead of keeping it flat.
+                    double liftPhase = motionPhase - 0.34 - u * 0.76;
+                    double upstroke = Math.max(0.0, -Math.cos(liftPhase));
                     float loopZ = moving
-                            ? (float) (0.43 * Math.sin(2.0 * loopPhase + 0.32) * shapedU) : 0.0f;
+                            ? (float) (-4.35 * Math.pow(upstroke, 1.28) * shapedU
+                                + 0.72 * Math.sin(lagPhase * 1.55 + 0.35) * shapedU)
+                            : 0.0f;
 
                     double windPhase = time * (2.25 * windSpeed) - u * 6.8
                             + v * 1.7 + windSeed;
@@ -345,7 +361,7 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
                     float loopAccelerationY = moving
                             ? 20.0f * (loopY - currentY) - 5.8f * velocityY : 0.0f;
                     float loopAccelerationZ = moving
-                            ? 17.0f * (loopZ - currentZ) - 4.8f * velocityZ : 0.0f;
+                            ? 23.0f * (loopZ - currentZ) - 5.2f * velocityZ : 0.0f;
 
                     float gravity = moving ? -1.0f : 0.0f;
                     float accelerationX = windX * (0.18f + 0.82f * u);
