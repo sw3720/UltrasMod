@@ -51,7 +51,7 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
             return;
         }
 
-        int design = state.get(SupporterFlagBlock.DESIGN);
+        int storedDesign = entity.getCustomDesignId();\n        int design = storedDesign > 0 ? storedDesign % 64 : state.get(SupporterFlagBlock.DESIGN);
         Identifier clothTexture = Identifier.of(UltrasMod.MOD_ID,
                 "textures/block/flag_cloth_" + String.format(java.util.Locale.ROOT, "%02d", design)
                         + "_static.png");
