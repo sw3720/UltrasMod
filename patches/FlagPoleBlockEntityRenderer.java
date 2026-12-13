@@ -25,11 +25,11 @@ import java.util.WeakHashMap;
 public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPoleBlockEntity> {
     private static final int FLAG_WIDTH = 5;
     private static final int FLAG_HEIGHT = 5;
-    private static final float CLOTH_BOTTOM = 3.5f;
-    private static final float POLE_HEIGHT = 10.5f;
+    private static final float CLOTH_BOTTOM = 7.5f;
+    private static final float POLE_HEIGHT = 12.5f;
     private static final float PIVOT_X = 0.41f;
     private static final float PIVOT_Z = 0.50f;
-    private static final int SEGMENTS = 14;
+    private static final int SEGMENTS = 20;
     private static final int GRID = SEGMENTS + 1;
     private static final float POLE_AXIS_X = 0.41f;
     private static final float POLE_AXIS_Z = 0.50f;
@@ -174,23 +174,23 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
                 // The free edge follows the pole stroke with a loose, delayed response.
                 // The angle deliberately exceeds 90 degrees: the free edge must pass
                 // the vertical centerline and continue onto the opposite side.
-                double local = p - 0.22 * u
-                        + 0.095 * Math.sin(p * 0.43 + u * 1.7)
-                        + 0.035 * Math.sin(p * 1.27 - u * 2.8);
+                double local = p - 0.34 * u
+                        + 0.075 * Math.sin(p * 0.37 + u * 1.5)
+                        + 0.022 * Math.sin(p * 0.83 - u * 2.1);
 
                 // A broad, tall loop. 2.28 radians (~131 degrees) guarantees a full
                 // crossover instead of stopping just before the cloth passes vertical.
                 double pitch = moving
-                        ? 2.28 * Math.sin(local)
-                            + 0.19 * Math.sin(2.0 * local + 0.52)
-                            + 0.075 * Math.sin(0.47 * local + 1.1)
+                        ? 2.30 * Math.sin(local)
+                            + 0.12 * Math.sin(2.0 * local + 0.52)
+                            + 0.035 * Math.sin(0.47 * local + 1.1)
                         : 0.0;
 
                 // The second axis forms the crossing stroke of the figure-eight.
                 // It is intentionally strong enough to give the cloth depth, not a flat board.
                 double yaw = moving
-                        ? 0.62 * Math.sin(2.0 * local + 0.22)
-                            + 0.10 * Math.sin(3.0 * local - 0.6)
+                        ? 0.52 * Math.sin(2.0 * local + 0.22)
+                            + 0.055 * Math.sin(2.7 * local - 0.6)
                         : 0.0;
 
                 for (int y = 0; y < GRID; y++) {
@@ -200,23 +200,23 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
 
                     // Traveling folds grow toward the loose edge. Slightly different
                     // timing on the upper and lower half keeps the sheet from moving rigidly.
-                    double foldPhase = local + (v - 0.5) * 1.15;
+                    double foldPhase = local + (v - 0.5) * 0.82;
                     double flutterY = moving
-                            ? u2 * (0.17 * Math.sin(foldPhase * 2.15 - u * 1.4)
-                                + 0.085 * Math.sin(p * 3.25 - u * 5.4 + v * 3.3))
+                            ? u2 * (0.105 * Math.sin(foldPhase * 1.75 - u * 1.2)
+                                + 0.042 * Math.sin(p * 2.15 - u * 4.1 + v * 2.4))
                             : 0.0;
                     double flutterZ = moving
-                            ? u2 * (0.24 * Math.sin(foldPhase * 1.72 + u * 2.3)
-                                + 0.11 * Math.sin(foldPhase * 2.83 - u * 3.6))
+                            ? u2 * (0.16 * Math.sin(foldPhase * 1.42 + u * 1.9)
+                                + 0.065 * Math.sin(foldPhase * 2.05 - u * 2.8))
                             : 0.0;
                     double flutterX = moving
-                            ? u3 * (0.10 * Math.sin(foldPhase * 2.4 + v * 2.8))
+                            ? u3 * (0.06 * Math.sin(foldPhase * 1.85 + v * 2.3))
                             : 0.0;
 
                     double localPitch = pitch
-                            + (moving ? u2 * 0.10 * Math.sin(foldPhase * 1.45 + 0.7) : 0.0);
+                            + (moving ? u2 * 0.065 * Math.sin(foldPhase * 1.25 + 0.7) : 0.0);
                     double localYaw = yaw
-                            + (moving ? u2 * 0.12 * Math.sin(foldPhase * 1.9 - 0.3) : 0.0);
+                            + (moving ? u2 * 0.075 * Math.sin(foldPhase * 1.55 - 0.3) : 0.0);
 
                     double widthX = Math.cos(localPitch) * Math.cos(localYaw);
                     double widthY = Math.sin(localPitch);
