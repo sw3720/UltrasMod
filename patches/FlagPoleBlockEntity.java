@@ -61,18 +61,16 @@ public class FlagPoleBlockEntity extends BlockEntity {
         value ^= value >>> 29;
         double variation = ((value >>> 12) & 0xffffL) / 65535.0;
         // Each planted flag gets a noticeably different hand-swing pace.
-        return 0.34 + variation * 0.10;
+        return 0.82 + variation * 0.15;
     }
 
     /** Shared phase for the pole and fabric, with a subtle uneven human rhythm. */
     public double getMotionPhase(float tickDelta) {
         if (getWorld() == null) return getMotionSeed();
         double seed = getMotionSeed();
-        double raw = (getWorld().getTime() + tickDelta) * 0.045 * getMotionSpeed() + seed;
+        double raw = (getWorld().getTime() + tickDelta) * 0.060 * getMotionSpeed() + seed;
         // A hand rhythm is never a perfect metronome: add several uneven corrections.
-        return raw + 0.16 * Math.sin(raw * 0.41 + seed * 0.7)
-                + 0.07 * Math.sin(raw * 0.93 + seed * 1.4)
-                + 0.035 * Math.sin(raw * 1.71 + seed * 2.2);
+        return raw;
     }
 
     /** Broad side stroke; the second harmonic makes the pole trace a tall figure-eight. */
