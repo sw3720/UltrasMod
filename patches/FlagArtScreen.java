@@ -49,7 +49,7 @@ public class FlagArtScreen extends Screen {
     public FlagArtScreen(boolean banner, int designId) {
         super(Text.literal(banner ? "응원 걸개 그림판" : "응원 깃발 그림판"));
         this.banner = banner;
-        this.designId = designId;
+        this.designId = Math.floorMod(designId, 64);
         this.canvasWidth = (banner ? 12 : 5) * PIXELS_PER_BLOCK;
         this.canvasHeight = (banner ? 3 : 5) * PIXELS_PER_BLOCK;
         this.pixels = new int[canvasHeight][canvasWidth];
@@ -363,28 +363,36 @@ public class FlagArtScreen extends Screen {
                         .format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"));
             }
             if (safeName.length() > 48) safeName = safeName.substring(0, 48);
-            Path savedArtwork = libraryDirectory.resolve(safeName + ".png");
-            ImageIO.write(buildStaticCloth(), "PNG", savedArtwork.toFile());
 
-            Path textureDir = textureDirectory();
+            BufferedImage staticCloth = buildStaticCloth();
+            ImageIO.write(staticCloth, "PNG", libraryDirectory.resolve(safeName + ".png").toFile());
+
+            Path packRoot = FabricLoader.getInstance().getGameDir()
+                    .resolve("resourcepacks/UltrasMod_Custom_Art");
+            Path textureDir = packRoot.resolve("assets/ultrasmod/textures/block");
             Files.createDirectories(textureDir);
-            Path packRoot = FabricLoader.getInstance().getGameDir().resolve("resourcepacks/UltrasMod_Custom_Art");
             Files.writeString(packRoot.resolve("pack.mcmeta"), """
                     {
                       "pack": {
                         "pack_format": 46,
-                        "description": "Ultras Mod - Individual supporter flags"
+                        "description": "Ultras Mod - Custom supporter flags"
                       }
                     }
                     """);
-            BufferedImage animation = buildFlutterSheet();
-            ImageIO.write(animation, "PNG", textureDir.resolve(textureName() + ".png").toFile());
-            ImageIO.write(buildStaticCloth(), "PNG", textureDir.resolve(textureName() + "_static.png").toFile());
-            Path metadata = textureDir.resolve(textureName() + ".png.mcmeta");
+
+            // The in-game renderer reads the static texture directly. Keep the animated
+            // sheet too for compatible banner models, but always update the exact slot
+            // used by this placed flag.
+            String textureBase = textureName();
+            ImageIO.write(buildFlutterSheet(), "PNG",
+                    textureDir.resolve(textureBase + ".png").toFile());
+            ImageIO.write(staticCloth, "PNG",
+                    textureDir.resolve(textureBase + "_static.png").toFile());
+
             String frameList = java.util.stream.IntStream.range(0, CLOTH_FRAME_COUNT)
                     .mapToObj(Integer::toString)
                     .collect(java.util.stream.Collectors.joining(", "));
-            Files.writeString(metadata, """
+            Files.writeString(textureDir.resolve(textureBase + ".png.mcmeta"), """
                     {
                       "animation": {
                         "width": %d,
@@ -395,11 +403,34 @@ public class FlagArtScreen extends Screen {
                       }
                     }
                     """.formatted(canvasWidth, canvasHeight, frameList));
-            if (client.player != null) client.player.sendMessage(Text.literal(
-                    "도안 저장 완료: config/ultrasmod/designs/" + safeName + ".png · 리소스 팩을 켜고 F3+T로 적용하세요."
-            ), false);
-            close();
-        } catch (IOException exception) {
+
+            // Automatically enable the generated pack and reload it. Previously the
+            // PNG was only written to disk, so F3+T could not see it until the user
+            // manually enabled that pack; this also avoids the wrong design slot.
+            var packManager = client.getResourcePackManager();
+            packManager.scanPacks();
+            String packId = "file/UltrasMod_Custom_Art";
+            if (!client.options.resourcePacks.contains(packId)) {
+                client.options.resourcePacks.add(packId);
+            }
+            client.options.refreshResourcePacks(packManager);
+            client.options.write();
+
+            statusMessage = "도안 저장 완료 · 리소스 다시 불러오는 중...";
+            client.reloadResources().whenComplete((ignored, failure) -> client.execute(() -> {
+                if (failure != null) {
+                    statusMessage = "도안은 저장됐지만 리소스 적용 실패: " + failure.getMessage();
+                    if (client.player != null) client.player.sendMessage(Text.literal(statusMessage), false);
+                    return;
+                }
+                if (client.player != null) {
+                    client.player.sendMessage(Text.literal(
+                            "도안 저장 및 적용 완료: " + safeName + " · 깃발 " + (designId + 1) + "번"
+                    ), false);
+                }
+                close();
+            }));
+        } catch (IOException | RuntimeException exception) {
             statusMessage = "도안 저장 실패: " + exception.getMessage();
             if (client.player != null) client.player.sendMessage(Text.literal(statusMessage), false);
         }
