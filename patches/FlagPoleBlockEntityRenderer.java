@@ -330,10 +330,14 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
                     float loopY = moving
                             ? (float) (2.85 * Math.sin(lagPhase) * shapedU) : 0.0f;
 
-                    // A modest depth response lets the sheet roll behind the pole
-                    // through inertia and wind, without a forced 200-degree snap.
+                    // When the pole accelerates upward, the free edge keeps traveling
+                    // backward for a moment. A spring-damper pulls the panels after it,
+                    // so the whole sheet trails naturally instead of flipping as one piece.
+                    double upstrokePhase = motionPhase - 0.34 - u * 0.76;
+                    double upstroke = Math.max(0.0, -Math.cos(upstrokePhase));
                     float loopZ = moving
-                            ? (float) (0.92 * Math.sin(lagPhase * 1.72 + 0.28) * shapedU)
+                            ? (float) (-3.45 * Math.pow(upstroke, 1.28) * shapedU
+                                + 0.72 * Math.sin(lagPhase * 1.55 + 0.35) * shapedU)
                             : 0.0f;
 
                     double windPhase = time * (2.55 * windSpeed) - u * 7.8
