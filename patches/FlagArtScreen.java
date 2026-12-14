@@ -411,9 +411,14 @@ public class FlagArtScreen extends Screen {
             var packManager = client.getResourcePackManager();
             packManager.scanPacks();
             String packId = "file/UltrasMod_Custom_Art";
-            if (!client.options.resourcePacks.contains(packId)) {
-                client.options.resourcePacks.add(packId);
+            if (!packManager.hasProfile(packId)) {
+                throw new IOException("사용자 도안 리소스팩을 찾지 못했습니다: " + packId);
             }
+
+            // Put the custom artwork first in the selected stack so it has the
+            // highest priority over the mod's bundled default flag textures.
+            client.options.resourcePacks.remove(packId);
+            client.options.resourcePacks.add(0, packId);
             client.options.refreshResourcePacks(packManager);
             client.options.write();
 
