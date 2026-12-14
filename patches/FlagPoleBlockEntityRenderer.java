@@ -29,7 +29,7 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
     private static final float POLE_HEIGHT = 14.0f;
     private static final float PIVOT_X = 0.41f;
     private static final float PIVOT_Z = 0.50f;
-    private static final int CLOTH_SEGMENTS = 14;
+    private static final int CLOTH_SEGMENTS = 36;
     private static final Map<FlagPoleBlockEntity, ClothSimulation> CLOTH_SIMULATIONS =
             new WeakHashMap<>();
 
@@ -72,9 +72,9 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
         double motionPhase = moving ? entity.getMotionPhase(tickDelta) : 0.0;
 
         float poleVerticalOffset = moving
-                ? (float) (-0.92 * Math.sin(motionPhase)
-                    - 0.11 * Math.sin(2.07 * motionPhase + 0.4)
-                    + 0.06 * Math.sin(0.51 * motionPhase + 1.2))
+                ? (float) (-1.18 * Math.sin(motionPhase)
+                    - 0.16 * Math.sin(2.07 * motionPhase + 0.4)
+                    + 0.08 * Math.sin(0.51 * motionPhase + 1.2))
                 : 0.0f;
 
         ClothSimulation simulation = CLOTH_SIMULATIONS.computeIfAbsent(
@@ -251,32 +251,19 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
             float rootX = POLE_AXIS_X + ATTACHMENT_RADIUS * (float) Math.cos(roll);
             float rootZ = POLE_AXIS_Z - ATTACHMENT_RADIUS * (float) Math.sin(roll);
 
-            // A long, eased hanging phase keeps the cloth visibly loose and vertical.
-            double droopCycle = motionPhase / (Math.PI * 2.0) + windSeed * 0.018;
-            droopCycle -= Math.floor(droopCycle);
-            double downAmount;
-            if (droopCycle < 0.14) {
-                double t = droopCycle / 0.14;
-                downAmount = t * t * (3.0 - 2.0 * t);
-            } else if (droopCycle < 0.76) {
-                downAmount = 1.0;
-            } else if (droopCycle < 0.90) {
-                double t = (droopCycle - 0.76) / 0.14;
-                double eased = t * t * (3.0 - 2.0 * t);
-                downAmount = 1.0 - eased;
-            } else {
-                downAmount = 0.0;
-            }
+            // One complete stroke: raised -> fully lowered -> fully raised.
+            // Both endpoints are reached cleanly; there is no short, hesitant stroke.
+            double cycle = motionPhase % (Math.PI * 2.0);
+            if (cycle < 0.0) cycle += Math.PI * 2.0;
+            double downAmount = moving ? 0.5 - 0.5 * Math.cos(cycle) : 0.0;
+            double strokeSpeed = moving ? Math.abs(Math.sin(cycle)) : 0.0;
 
-            // The pole's upstroke pulls the loose edge around and behind it.
-            // The fold grows from the pinned seam to the free edge instead of
-            // rotating the entire sheet like a rigid board.
-            double liftPhase = motionPhase - 0.34;
-            double upstroke = moving ? Math.max(0.0, -Math.cos(liftPhase)) : 0.0;
-            double foldAmount = upstroke * upstroke * (3.0 - 2.0 * upstroke);
-            double maximumFold = Math.toRadians(145.0);
-            double maximumDroop = Math.toRadians(68.0) * downAmount
-                    * (1.0 - 0.30 * foldAmount);
+            // The free edge travels more than 180 degrees around the pole.
+            // Each square panel turns a little later than the panel before it,
+            // producing a traveling fold rather than rotating the sheet as one board.
+            double flipPulse = moving ? Math.pow(strokeSpeed, 0.72) : 0.0;
+            double maxFlip = Math.toRadians(218.0);
+            double maxDrop = Math.toRadians(90.0) * downAmount;
 
             float gust = moving
                     ? 0.72f + 0.28f * (float) Math.sin(time * 0.57 + windSeed)
@@ -284,47 +271,55 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
 
             for (int x = 1; x < GRID; x++) {
                 float u = x / (float) CLOTH_SEGMENTS;
-                float shapedU = (float) Math.pow(u, 1.12);
+                float shapedU = (float) Math.pow(u, 1.35);
                 double foldEnvelope = shapedU * shapedU * (3.0 - 2.0 * shapedU);
-                double localFold = maximumFold * foldAmount * foldEnvelope;
+                double localFlip = maxFlip * flipPulse * foldEnvelope;
 
                 for (int y = 0; y < GRID; y++) {
                     float v = y / (float) CLOTH_SEGMENTS;
-                    double wavePhase = time * (4.1 * windSpeed) - u * 7.6
-                            + v * 2.0 + windSeed;
-                    double secondaryPhase = time * (2.65 * windSpeed) - u * 4.1
-                            - v * 1.35 + windSeed * 0.63;
 
-                    // Small progressive twist and broad billows make the cloth read as fabric.
-                    double localWaveFold = moving
-                            ? Math.sin(wavePhase) * Math.toRadians(10.0) * shapedU
+                    // Wind travels from the pinned seam toward the loose edge.
+                    // Multiple frequencies keep the surface lively but connected.
+                    double wavePhase = time * (4.35 * windSpeed) - u * 8.8
+                            + v * 2.25 + windSeed;
+                    double secondaryPhase = time * (2.85 * windSpeed) - u * 4.7
+                            - v * 1.65 + windSeed * 0.63;
+                    double slowBillowPhase = time * (1.75 * windSpeed) - u * 3.0
+                            + v * 0.85 + windSeed * 1.31;
+
+                    double delayedFold = moving
+                            ? Math.sin(wavePhase * 0.72) * Math.toRadians(13.0) * shapedU
                             : 0.0;
-                    double heading = roll + localFold + localWaveFold;
+                    double heading = roll + localFlip + delayedFold;
                     float axisX = (float) Math.cos(heading);
                     float axisZ = (float) -Math.sin(heading);
                     float normalX = (float) Math.sin(heading);
                     float normalZ = (float) Math.cos(heading);
 
-                    double localDroop = maximumDroop * Math.pow(u, 0.72);
-                    float horizontalReach = (float) Math.cos(localDroop);
-                    float verticalDrop = (float) Math.sin(localDroop);
+                    // Full vertical drop at the bottom of the stroke. The edge
+                    // starts falling later than the seam, like loose fabric.
+                    double localDrop = maxDrop * Math.pow(u, 0.82);
+                    float horizontalReach = (float) Math.cos(localDrop);
+                    float verticalDrop = (float) Math.sin(localDrop);
 
-                    float billow = moving
-                            ? (float) ((Math.sin(wavePhase) * 0.62
-                                + Math.sin(secondaryPhase) * 0.23) * gust * shapedU)
+                    float broadWave = moving
+                            ? (float) ((Math.sin(wavePhase) * 0.78
+                                + Math.sin(secondaryPhase) * 0.34
+                                + Math.sin(slowBillowPhase) * 0.22) * gust * shapedU)
                             : 0.0f;
                     float verticalRipple = moving
-                            ? (float) ((Math.sin(wavePhase * 0.78 + 0.9) * 0.22
-                                + Math.cos(secondaryPhase * 0.86) * 0.10) * gust * shapedU)
+                            ? (float) ((Math.sin(wavePhase * 0.78 + 0.9) * 0.34
+                                + Math.cos(secondaryPhase * 0.86) * 0.18
+                                + Math.sin(slowBillowPhase * 1.2) * 0.10) * gust * shapedU)
                             : 0.0f;
 
                     float reach = u * FLAG_WIDTH * horizontalReach;
                     float drop = u * FLAG_WIDTH * verticalDrop;
                     float baseY = CLOTH_BOTTOM + FLAG_HEIGHT * (1.0f - v);
 
-                    position[x][y][0] = rootX + reach * axisX + billow * normalX;
+                    position[x][y][0] = rootX + reach * axisX + broadWave * normalX;
                     position[x][y][1] = baseY - drop + verticalRipple;
-                    position[x][y][2] = rootZ + reach * axisZ + billow * normalZ;
+                    position[x][y][2] = rootZ + reach * axisZ + broadWave * normalZ;
                 }
             }
         }
