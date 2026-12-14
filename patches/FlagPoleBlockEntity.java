@@ -61,14 +61,14 @@ public class FlagPoleBlockEntity extends BlockEntity {
         value ^= value >>> 29;
         double variation = ((value >>> 12) & 0xffffL) / 65535.0;
         // Each planted flag gets a noticeably different hand-swing pace.
-        return 0.38 + variation * 0.18;
+        return 0.34 + variation * 0.10;
     }
 
     /** Shared phase for the pole and fabric, with a subtle uneven human rhythm. */
     public double getMotionPhase(float tickDelta) {
         if (getWorld() == null) return getMotionSeed();
         double seed = getMotionSeed();
-        double raw = (getWorld().getTime() + tickDelta) * 0.061 * getMotionSpeed() + seed;
+        double raw = (getWorld().getTime() + tickDelta) * 0.045 * getMotionSpeed() + seed;
         // A hand rhythm is never a perfect metronome: add several uneven corrections.
         return raw + 0.16 * Math.sin(raw * 0.41 + seed * 0.7)
                 + 0.07 * Math.sin(raw * 0.93 + seed * 1.4)
@@ -80,8 +80,7 @@ public class FlagPoleBlockEntity extends BlockEntity {
         if (!swinging || getWorld() == null) return 0.0f;
         double p = getMotionPhase(tickDelta);
         double seed = getMotionSeed();
-        return (float) (18.0 * Math.sin(p + seed * 0.13)
-                + 2.8 * Math.sin(0.53 * p + seed * 0.77));
+        return (float) (15.0 * Math.sin(p + seed * 0.13));
     }
 
     /** Smaller fore/aft movement keeps the pole from looking like a rigid metronome. */
@@ -89,8 +88,7 @@ public class FlagPoleBlockEntity extends BlockEntity {
         if (!swinging || getWorld() == null) return 0.0f;
         double p = getMotionPhase(tickDelta);
         double seed = getMotionSeed();
-        return (float) (7.5 * Math.sin(2.0 * p + 0.55 + seed * 0.2)
-                + 1.2 * Math.sin(0.41 * p + seed));
+        return (float) (4.8 * Math.sin(2.0 * p + 0.55 + seed * 0.2));
     }
 
     /** Limited twist only; no continuous spinning that winds the flag around the pole. */
@@ -98,8 +96,7 @@ public class FlagPoleBlockEntity extends BlockEntity {
         if (!swinging || getWorld() == null) return 0.0f;
         double p = getMotionPhase(tickDelta);
         double seed = getMotionSeed();
-        return (float) (3.8 * Math.sin(2.04 * p + seed)
-                + 1.2 * Math.sin(3.11 * p + seed * 0.6));
+        return (float) (0.65 * Math.sin(2.0 * p + seed));
     }
 
     @Override
