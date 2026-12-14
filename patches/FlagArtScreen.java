@@ -6,6 +6,7 @@ import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.text.Text;
+import net.minecraft.util.math.BlockPos;
 
 import javax.imageio.ImageIO;
 import java.awt.Color;
@@ -34,6 +35,7 @@ public class FlagArtScreen extends Screen {
     };
     private final boolean banner;
     private final int designId;
+    private final BlockPos targetPos;
     private final int canvasWidth;
     private final int canvasHeight;
     private final int[][] pixels;
@@ -46,10 +48,11 @@ public class FlagArtScreen extends Screen {
     private TextFieldWidget designNameField;
     private String statusMessage = "사진을 이 화면으로 끌어 놓아도 도안에 적용됩니다.";
 
-    public FlagArtScreen(boolean banner, int designId) {
+    public FlagArtScreen(boolean banner, int designId, BlockPos targetPos) {
         super(Text.literal(banner ? "응원 걸개 그림판" : "응원 깃발 그림판"));
         this.banner = banner;
         this.designId = Math.floorMod(designId, 64);
+        this.targetPos = targetPos.toImmutable();
         this.canvasWidth = (banner ? 12 : 5) * PIXELS_PER_BLOCK;
         this.canvasHeight = (banner ? 3 : 5) * PIXELS_PER_BLOCK;
         this.pixels = new int[canvasHeight][canvasWidth];
@@ -325,12 +328,20 @@ public class FlagArtScreen extends Screen {
     }
 
     private String textureName() {
-        return (banner ? "banner_cloth_" : "flag_cloth_")
-                + String.format(java.util.Locale.ROOT, "%02d", designId);
+        if (!banner) {
+            return "flag_cloth_custom_" + Long.toUnsignedString(targetPos.asLong(), 16);
+        }
+        return "banner_cloth_" + String.format(java.util.Locale.ROOT, "%02d", designId);
     }
 
     private void loadExistingDesign() {
         Path saved = textureDirectory().resolve(textureName() + ".png");
+        // Read an older slot-based drawing as a one-time starting point, but all new
+        // saves for large flags go to their own position-specific texture.
+        if (!Files.isRegularFile(saved) && !banner) {
+            saved = textureDirectory().resolve("flag_cloth_"
+                    + String.format(java.util.Locale.ROOT, "%02d", designId) + ".png");
+        }
         if (!Files.isRegularFile(saved)) return;
         try {
             BufferedImage image = ImageIO.read(saved.toFile());
