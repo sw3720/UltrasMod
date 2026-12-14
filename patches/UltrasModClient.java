@@ -44,7 +44,7 @@ public class UltrasModClient implements ClientModInitializer {
                     instanceof kr.ultrasmod.block.entity.FlagPoleBlockEntity flagEntity) {
                 designId = Math.floorMod(flagEntity.getCustomDesignId(), 64);
             }
-            MinecraftClient.getInstance().setScreen(new FlagArtScreen(banner, designId));
+            MinecraftClient.getInstance().setScreen(new FlagArtScreen(banner, designId, hitResult.getBlockPos()));
             return ActionResult.SUCCESS;
         });
     }
