@@ -3,6 +3,7 @@ package kr.ultrasmod.client;
 import kr.ultrasmod.UltrasMod;
 import kr.ultrasmod.block.SupporterFlagBlock;
 import kr.ultrasmod.block.entity.FlagPoleBlockEntity;
+import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.VertexConsumer;
@@ -53,9 +54,15 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
 
         int storedDesign = entity.getCustomDesignId();
         int design = storedDesign > 0 ? storedDesign % 64 : state.get(SupporterFlagBlock.DESIGN);
-        Identifier clothTexture = Identifier.of(UltrasMod.MOD_ID,
+        Identifier defaultClothTexture = Identifier.of(UltrasMod.MOD_ID,
                 "textures/block/flag_cloth_" + String.format(java.util.Locale.ROOT, "%02d", design)
                         + "_static.png");
+        String instanceKey = Long.toUnsignedString(entity.getPos().asLong(), 16);
+        Identifier individualClothTexture = Identifier.of(UltrasMod.MOD_ID,
+                "textures/block/flag_cloth_custom_" + instanceKey + "_static.png");
+        Identifier clothTexture = MinecraftClient.getInstance().getResourceManager()
+                .getResource(individualClothTexture).isPresent()
+                ? individualClothTexture : defaultClothTexture;
 
         Direction facing = state.get(SupporterFlagBlock.FACING);
         float yaw = switch (facing) {
@@ -77,8 +84,8 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
         // The pole moves with the hands. Its vertical travel is deliberately
         // opposite to the loose cloth's lagging response.
         float poleVerticalOffset = moving
-                ? (float) (-2.35 * (0.5 - 0.5 * Math.cos(motionPhase))
-                    - 0.10 * Math.sin(2.0 * motionPhase + 0.35))
+                ? (float) (-3.35 * (0.5 - 0.5 * Math.cos(motionPhase))
+                    - 0.05 * Math.sin(2.0 * motionPhase + 0.35))
                 : 0.0f;
 
         ClothSimulation simulation = CLOTH_SIMULATIONS.computeIfAbsent(
@@ -170,7 +177,7 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
         private static final float POLE_AXIS_X = 0.41f;
         private static final float POLE_AXIS_Z = 0.50f;
         private static final float ATTACHMENT_RADIUS = 0.09f;
-        private static final float DAMPING = 0.978f;
+        private static final float DAMPING = 0.965f;
 
         private final float[][][] position = new float[GRID][GRID][3];
         private final float[][][] previous = new float[GRID][GRID][3];
@@ -303,7 +310,7 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
 
             for (int x = 1; x < GRID; x++) {
                 float u = x / (float) CLOTH_SEGMENTS;
-                float shapedU = (float) Math.pow(u, 1.18);
+                float shapedU = (float) Math.pow(u, 1.08);
                 float baseX = rootX + u * FLAG_WIDTH * directionX;
                 float baseZ = rootZ + u * FLAG_WIDTH * directionZ;
 
@@ -324,31 +331,31 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
                     // The cloth does not flip on a scripted angle. It follows the
                     // pole stroke in the opposite direction with a growing delay toward
                     // the free edge: pole up = cloth falls back; pole down = cloth lifts.
-                    double lagPhase = motionPhase - 0.72 - u * 0.48
-                            + (v - 0.5) * 0.10 + windSeed * 0.012;
+                    double lagPhase = motionPhase - 0.95 - u * 0.18
+                            + (v - 0.5) * 0.05 + windSeed * 0.008;
                     // A linked Lissajous path makes the free edge trace a soft figure-eight:
                     // vertical travel completes one loop while depth completes two.
                     float loopY = moving
-                            ? (float) (2.10 * Math.sin(lagPhase) * shapedU) : 0.0f;
+                            ? (float) (3.10 * Math.sin(lagPhase) * shapedU) : 0.0f;
                     float loopZ = moving
-                            ? (float) (1.05 * Math.sin(2.0 * lagPhase + 0.35) * shapedU)
+                            ? (float) (0.62 * Math.sin(2.0 * lagPhase + 0.25) * shapedU)
                             : 0.0f;
 
                     double windPhase = time * (2.55 * windSpeed) - u * 7.8
                             + v * 2.05 + windSeed;
                     float gust = moving
-                            ? 0.42f + 0.18f * (float) Math.sin(time * 0.38 + windSeed) : 0.0f;
+                            ? 0.30f + 0.08f * (float) Math.sin(time * 0.28 + windSeed) : 0.0f;
                     float windZ = moving
-                            ? ((float) Math.sin(windPhase) * 3.8f
-                                + (float) Math.sin(windPhase * 1.72 + v * 0.8) * 1.6f
-                                + (float) Math.cos(time * 0.73 + v * 2.3 + windSeed) * 1.1f) * gust
+                            ? ((float) Math.sin(windPhase) * 1.8f
+                                + (float) Math.sin(windPhase * 1.45 + v * 0.8) * 0.75f
+                                + (float) Math.cos(time * 0.50 + v * 2.0 + windSeed) * 0.45f) * gust
                             : 0.0f;
                     float windX = moving
                             ? (float) Math.sin(time * 1.25 + v * 2.6 - u * 1.3 + windSeed) * 0.75f
                             : 0.0f;
                     float flutterY = moving
-                            ? (float) (Math.sin(windPhase * 0.58) * 0.58f
-                                + Math.cos(time * 1.3 + u * 3.3 + windSeed) * 0.28f)
+                            ? (float) (Math.sin(windPhase * 0.52) * 0.30f
+                                + Math.cos(time * 0.85 + u * 2.8 + windSeed) * 0.15f)
                             : 0.0f;
 
                     float currentY = py - baseY;
@@ -356,11 +363,11 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
                     float velocityY = vy / Math.max(dt, 1.0E-4f);
                     float velocityZ = vz / Math.max(dt, 1.0E-4f);
                     float loopAccelerationY = moving
-                            ? 12.0f * (loopY - currentY) - 5.2f * velocityY : 0.0f;
+                            ? 7.2f * (loopY - currentY) - 4.8f * velocityY : 0.0f;
                     float loopAccelerationZ = moving
-                            ? 9.0f * (loopZ - currentZ) - 5.0f * velocityZ : 0.0f;
+                            ? 4.6f * (loopZ - currentZ) - 4.0f * velocityZ : 0.0f;
 
-                    float gravity = moving ? -0.28f : 0.0f;
+                    float gravity = moving ? -0.65f : 0.0f;
                     float accelerationX = windX * (0.18f + 0.82f * u);
                     float accelerationY = gravity + flutterY + loopAccelerationY;
                     float accelerationZ = windZ * (0.18f + 0.82f * u) + loopAccelerationZ;
@@ -373,8 +380,8 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
                     float nextZ = pz + vz + accelerationZ * dtSquared;
                     // Keep the mesh within the figure-eight envelope so panels cannot
                     // whip through the pinned edge and knot around the pole.
-                    position[x][y][1] = baseY + Math.max(-2.65f, Math.min(2.65f, nextY - baseY));
-                    position[x][y][2] = baseZ + Math.max(-1.45f, Math.min(1.45f, nextZ - baseZ));
+                    position[x][y][1] = baseY + Math.max(-3.25f, Math.min(3.25f, nextY - baseY));
+                    position[x][y][2] = baseZ + Math.max(-0.90f, Math.min(0.90f, nextZ - baseZ));
                 }
             }
         }
