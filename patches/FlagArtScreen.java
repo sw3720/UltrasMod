@@ -364,6 +364,7 @@ public class FlagArtScreen extends Screen {
             }
             if (safeName.length() > 48) safeName = safeName.substring(0, 48);
 
+            final String savedDesignName = safeName;
             BufferedImage staticCloth = buildStaticCloth();
             ImageIO.write(staticCloth, "PNG", libraryDirectory.resolve(safeName + ".png").toFile());
 
@@ -425,7 +426,7 @@ public class FlagArtScreen extends Screen {
                 }
                 if (client.player != null) {
                     client.player.sendMessage(Text.literal(
-                            "도안 저장 및 적용 완료: " + safeName + " · 깃발 " + (designId + 1) + "번"
+                            "도안 저장 및 적용 완료: " + savedDesignName + " · 깃발 " + (designId + 1) + "번"
                     ), false);
                 }
                 close();
