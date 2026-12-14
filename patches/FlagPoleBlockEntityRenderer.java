@@ -16,9 +16,10 @@ import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.RotationAxis;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.WeakHashMap;
+
 
 /**
  * A large, physically simulated supporter flag.
@@ -34,8 +35,8 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
     private static final float PIVOT_Z = 0.50f;
     private static final int CLOTH_SEGMENTS = 32;
     private static final int CLOTH_SOLVER_ITERATIONS = 7;
-    private static final Map<FlagPoleBlockEntity, ClothSimulation> CLOTH_SIMULATIONS =
-            new WeakHashMap<>();
+    private static final Map<Long, ClothSimulation> CLOTH_SIMULATIONS = new HashMap<>();
+    private static Object simulationWorld;
 
     private static final Identifier POLE_TEXTURE =
             Identifier.ofVanilla("textures/block/stripped_spruce_log.png");
@@ -84,12 +85,17 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
         // The pole moves with the hands. Its vertical travel is deliberately
         // opposite to the loose cloth's lagging response.
         float poleVerticalOffset = moving
-                ? (float) (-3.35 * (0.5 - 0.5 * Math.cos(motionPhase))
-                    - 0.05 * Math.sin(2.0 * motionPhase + 0.35))
+                ? (float) (4.35 * Math.sin(motionPhase) + 0.22 * Math.sin(2.0 * motionPhase + 0.35))
                 : 0.0f;
 
+        // Keep one cloth simulation per installed position, even if Minecraft
+        // refreshes/recreates the block-entity instance while the chunk remains loaded.
+        if (simulationWorld != entity.getWorld()) {
+            CLOTH_SIMULATIONS.clear();
+            simulationWorld = entity.getWorld();
+        }
         ClothSimulation simulation = CLOTH_SIMULATIONS.computeIfAbsent(
-                entity, ignored -> new ClothSimulation(entity.getPos().asLong()));
+                entity.getPos().asLong(), ignored -> new ClothSimulation(entity.getPos().asLong()));
         simulation.update(time, poleRoll, motionPhase, moving);
 
         // Facing transform shared by the pole and the complete cloth surface.
@@ -260,8 +266,21 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
         }
 
         private void update(double time, float rollDegrees, double motionPhase, boolean moving) {
-            if (!initialized || time < lastTime) {
+            if (!initialized) {
                 initialize(time, rollDegrees, motionPhase);
+                return;
+            }
+            // A world-time correction must not rebuild the cloth from a flat sheet.
+            // Rebase only the clock and retain every current vertex position.
+            if (time < lastTime) {
+                lastTime = time;
+                lastRoll = rollDegrees;
+                lastMotionPhase = motionPhase;
+                for (int x = 0; x < GRID; x++) {
+                    for (int y = 0; y < GRID; y++) {
+                        System.arraycopy(position[x][y], 0, previous[x][y], 0, 3);
+                    }
+                }
                 return;
             }
 
@@ -336,7 +355,7 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
                     // A linked Lissajous path makes the free edge trace a soft figure-eight:
                     // vertical travel completes one loop while depth completes two.
                     float loopY = moving
-                            ? (float) (3.10 * Math.sin(lagPhase) * shapedU) : 0.0f;
+                            ? (float) (3.85 * Math.sin(lagPhase) * shapedU) : 0.0f;
                     float loopZ = moving
                             ? (float) (0.62 * Math.sin(2.0 * lagPhase + 0.25) * shapedU)
                             : 0.0f;
@@ -380,7 +399,7 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
                     float nextZ = pz + vz + accelerationZ * dtSquared;
                     // Keep the mesh within the figure-eight envelope so panels cannot
                     // whip through the pinned edge and knot around the pole.
-                    position[x][y][1] = baseY + Math.max(-3.25f, Math.min(3.25f, nextY - baseY));
+                    position[x][y][1] = baseY + Math.max(-4.0f, Math.min(4.0f, nextY - baseY));
                     position[x][y][2] = baseZ + Math.max(-0.90f, Math.min(0.90f, nextZ - baseZ));
                 }
             }
