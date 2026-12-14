@@ -61,7 +61,7 @@ public class FlagPoleBlockEntity extends BlockEntity {
         value ^= value >>> 29;
         double variation = ((value >>> 12) & 0xffffL) / 65535.0;
         // Each planted flag gets a noticeably different hand-swing pace.
-        return 0.72 + variation * 0.55;
+        return 0.38 + variation * 0.18;
     }
 
     /** Shared phase for the pole and fabric, with a subtle uneven human rhythm. */
@@ -80,9 +80,8 @@ public class FlagPoleBlockEntity extends BlockEntity {
         if (!swinging || getWorld() == null) return 0.0f;
         double p = getMotionPhase(tickDelta);
         double seed = getMotionSeed();
-        return (float) (25.0 * Math.sin(p + seed * 0.13)
-                + 6.5 * Math.sin(2.13 * p + 0.8 + seed * 0.31)
-                + 4.5 * Math.sin(0.53 * p + seed * 0.77));
+        return (float) (18.0 * Math.sin(p + seed * 0.13)
+                + 2.8 * Math.sin(0.53 * p + seed * 0.77));
     }
 
     /** Smaller fore/aft movement keeps the pole from looking like a rigid metronome. */
@@ -90,9 +89,8 @@ public class FlagPoleBlockEntity extends BlockEntity {
         if (!swinging || getWorld() == null) return 0.0f;
         double p = getMotionPhase(tickDelta);
         double seed = getMotionSeed();
-        return (float) (12.0 * Math.sin(0.93 * p + 1.1 + seed * 0.2)
-                + 3.5 * Math.sin(1.83 * p + seed * 0.47)
-                + 1.8 * Math.sin(0.41 * p + seed));
+        return (float) (7.5 * Math.sin(2.0 * p + 0.55 + seed * 0.2)
+                + 1.2 * Math.sin(0.41 * p + seed));
     }
 
     /** Limited twist only; no continuous spinning that winds the flag around the pole. */
@@ -100,8 +98,8 @@ public class FlagPoleBlockEntity extends BlockEntity {
         if (!swinging || getWorld() == null) return 0.0f;
         double p = getMotionPhase(tickDelta);
         double seed = getMotionSeed();
-        return (float) (8.5 * Math.sin(2.04 * p + seed)
-                + 3.0 * Math.sin(3.11 * p + seed * 0.6));
+        return (float) (3.8 * Math.sin(2.04 * p + seed)
+                + 1.2 * Math.sin(3.11 * p + seed * 0.6));
     }
 
     @Override
