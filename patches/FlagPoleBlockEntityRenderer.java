@@ -84,9 +84,9 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
 
         // The pole moves with the hands. Its vertical travel is deliberately
         // opposite to the loose cloth's lagging response.
-        float poleVerticalOffset = moving
-                ? (float) (4.35 * Math.sin(motionPhase) + 0.22 * Math.sin(2.0 * motionPhase + 0.35))
-                : 0.0f;
+        // The pole foot is planted at the same world Y at all times.
+        // Only the pole's angle changes; never translate the full assembly upward.
+        float poleVerticalOffset = 0.0f;
 
         // Keep one cloth simulation per installed position, even if Minecraft
         // refreshes/recreates the block-entity instance while the chunk remains loaded.
@@ -399,7 +399,7 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
                     float nextZ = pz + vz + accelerationZ * dtSquared;
                     // Keep the mesh within the figure-eight envelope so panels cannot
                     // whip through the pinned edge and knot around the pole.
-                    position[x][y][1] = baseY + Math.max(-4.0f, Math.min(4.0f, nextY - baseY));
+                    position[x][y][1] = baseY + Math.max(-4.0f, Math.min(1.35f, nextY - baseY));
                     position[x][y][2] = baseZ + Math.max(-0.90f, Math.min(0.90f, nextZ - baseZ));
                 }
             }
