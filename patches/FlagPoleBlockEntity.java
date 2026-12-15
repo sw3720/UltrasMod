@@ -78,7 +78,7 @@ public class FlagPoleBlockEntity extends BlockEntity {
         if (!swinging || getWorld() == null) return 0.0f;
         double p = getMotionPhase(tickDelta);
         double seed = getMotionSeed();
-        return (float) (24.0 * Math.sin(p + seed * 0.13));
+        return (float) (6.5 * Math.sin(p + seed * 0.13));
     }
 
     /** Smaller fore/aft movement keeps the pole from looking like a rigid metronome. */
@@ -86,7 +86,8 @@ public class FlagPoleBlockEntity extends BlockEntity {
         if (!swinging || getWorld() == null) return 0.0f;
         double p = getMotionPhase(tickDelta);
         double seed = getMotionSeed();
-        return (float) (10.0 * Math.sin(2.0 * p + 0.55 + seed * 0.2));
+        return (float) (83.0 * (0.5 - 0.5 * Math.cos(p))
+                + 1.5 * Math.sin(2.0 * p + 0.55 + seed * 0.2));
     }
 
     /** Limited twist only; no continuous spinning that winds the flag around the pole. */
