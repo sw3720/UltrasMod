@@ -27,9 +27,9 @@ import java.util.Map;
  * travel from the pole toward the loose edge.
  */
 public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPoleBlockEntity> {
-    private static final int FLAG_WIDTH = 7;
-    private static final int FLAG_HEIGHT = 7;
-    private static final float CLOTH_BOTTOM = 7.0f;
+    private static final float FLAG_WIDTH = 6.5f;
+    private static final float FLAG_HEIGHT = 6.5f;
+    private static final float CLOTH_BOTTOM = 7.5f;
     private static final float POLE_HEIGHT = 14.0f;
     private static final float PIVOT_X = 0.41f;
     private static final float PIVOT_Z = 0.50f;
