@@ -103,7 +103,7 @@ public class FlagPoleBlockEntity extends BlockEntity {
         if (!swinging || getWorld() == null) return 0.0f;
         if (motionMode == MOTION_OVERHEAD_CIRCLE) return 30.0f;
         double p = getMotionPhase(tickDelta);
-        return (float) (86.0 * (0.5 - 0.5 * Math.cos(p)));
+        return (float) (86.0 * Math.sin(p));
     }
 
     /** Azimuth of the overhead O-shaped motion. */
@@ -119,7 +119,7 @@ public class FlagPoleBlockEntity extends BlockEntity {
         if (motionMode == MOTION_OVERHEAD_CIRCLE) {
             return (float) (0.8 + 0.25 * Math.sin(p));
         }
-        return (float) (2.6 * Math.max(0.0, Math.sin(p)));
+        return (float) (2.6 * Math.abs(Math.cos(p)));
     }
 
     /** No axial spin: prevents the cloth from winding around the pole. */
