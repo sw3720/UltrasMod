@@ -76,17 +76,14 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
 
         boolean moving = entity.isSwinging();
         float poleRoll = moving ? entity.getPoleRollAngle(tickDelta) : 0.0f;
-        float poleTiltX = moving ? entity.getSwingDepthAngle(tickDelta) : 0.0f;
-        float poleTiltZ = moving ? entity.getSwingSideAngle(tickDelta) : 0.0f;
         double time = entity.getWorld() == null ? 0.0
                 : (entity.getWorld().getTime() + tickDelta) / 20.0;
         double motionPhase = entity.getMotionPhase(tickDelta);
 
-        // The pole moves with the hands. Its vertical travel is deliberately
-        // opposite to the loose cloth's lagging response.
-        // The pole foot is planted at the same world Y at all times.
-        // Only the pole's angle changes; never translate the full assembly upward.
-        float poleVerticalOffset = 0.0f;
+        // The pole stays upright and planted. The flag cloth itself slides down
+        // along the pole: high = raised, low = lowered close to the ground.
+        float lowering = moving ? (float) (0.5 - 0.5 * Math.cos(motionPhase)) : 0.0f;
+        float clothBottom = 7.0f - 6.5f * lowering;
 
         // Keep one cloth simulation per installed position, even if Minecraft
         // refreshes/recreates the block-entity instance while the chunk remains loaded.
@@ -96,7 +93,7 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
         }
         ClothSimulation simulation = CLOTH_SIMULATIONS.computeIfAbsent(
                 entity.getPos().asLong(), ignored -> new ClothSimulation(entity.getPos().asLong()));
-        simulation.update(time, poleRoll, motionPhase, moving);
+        simulation.update(time, poleRoll, motionPhase, moving, clothBottom);
 
         // Facing transform shared by the pole and the complete cloth surface.
         matrices.push();
@@ -104,14 +101,8 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
         matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(yaw));
         matrices.translate(-PIVOT_X, 0.0, -PIVOT_Z);
 
-        // Both pole and cloth follow the same hand-driven lift and tilt.
-        matrices.push();
-        matrices.translate(PIVOT_X, poleVerticalOffset, PIVOT_Z);
-        matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(poleTiltX));
-        matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(poleTiltZ));
-        matrices.translate(-PIVOT_X, 0.0, -PIVOT_Z);
-
-        // Only the pole rolls; the simulated pinned seam follows that roll independently.
+        // The pole remains vertical. Only its tiny axial twist is shared with
+        // the cloth's attachment seam; lowering never swings the entire assembly sideways.
         matrices.push();
         matrices.translate(PIVOT_X, 0.0, PIVOT_Z);
         matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(poleRoll));
@@ -124,7 +115,6 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
         VertexConsumer cloth = vertexConsumers.getBuffer(RenderLayer.getEntityCutoutNoCull(clothTexture));
         simulation.render(cloth, matrices, light, overlay);
 
-        matrices.pop();
         matrices.pop();
     }
 
@@ -194,6 +184,7 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
         private double lastTime;
         private double lastMotionPhase;
         private float lastRoll;
+        private float lastClothBottom = CLOTH_BOTTOM;
 
         private ClothSimulation(long blockSeed) {
             long mixed = blockSeed;
@@ -243,7 +234,7 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
             }
         }
 
-        private void initialize(double time, float rollDegrees, double motionPhase) {
+        private void initialize(double time, float rollDegrees, double motionPhase, float clothBottom) {
             float angle = (float) Math.toRadians(rollDegrees);
             float directionX = (float) Math.cos(angle);
             float directionZ = -(float) Math.sin(angle);
@@ -254,7 +245,7 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
                     float rootX = POLE_AXIS_X + ATTACHMENT_RADIUS * directionX;
                     float rootZ = POLE_AXIS_Z + ATTACHMENT_RADIUS * directionZ;
                     position[x][y][0] = rootX + u * FLAG_WIDTH * directionX;
-                    position[x][y][1] = CLOTH_BOTTOM + FLAG_HEIGHT * (1.0f - v);
+                    position[x][y][1] = clothBottom + FLAG_HEIGHT * (1.0f - v);
                     position[x][y][2] = rootZ + u * FLAG_WIDTH * directionZ;
                     System.arraycopy(position[x][y], 0, previous[x][y], 0, 3);
                 }
@@ -263,11 +254,13 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
             lastTime = time;
             lastRoll = rollDegrees;
             lastMotionPhase = motionPhase;
+            lastClothBottom = clothBottom;
         }
 
-        private void update(double time, float rollDegrees, double motionPhase, boolean moving) {
+        private void update(double time, float rollDegrees, double motionPhase,
+                            boolean moving, float clothBottom) {
             if (!initialized) {
-                initialize(time, rollDegrees, motionPhase);
+                initialize(time, rollDegrees, motionPhase, clothBottom);
                 return;
             }
             // A world-time correction must not rebuild the cloth from a flat sheet.
@@ -276,6 +269,7 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
                 lastTime = time;
                 lastRoll = rollDegrees;
                 lastMotionPhase = motionPhase;
+                lastClothBottom = clothBottom;
                 for (int x = 0; x < GRID; x++) {
                     for (int y = 0; y < GRID; y++) {
                         System.arraycopy(position[x][y], 0, previous[x][y], 0, 3);
@@ -294,16 +288,18 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
                 float stepRoll = lastRoll + (rollDegrees - lastRoll) * alpha;
                 double stepTime = lastTime + elapsed * alpha;
                 double stepPhase = lastMotionPhase + (motionPhase - lastMotionPhase) * alpha;
-                movePinnedEdge(stepRoll);
-                integrate(dt, stepTime, stepRoll, stepPhase, moving);
+                float stepClothBottom = lastClothBottom + (clothBottom - lastClothBottom) * alpha;
+                movePinnedEdge(stepRoll, stepClothBottom);
+                integrate(dt, stepTime, stepRoll, stepPhase, moving, stepClothBottom);
                 solveLinks();
             }
             lastTime = time;
             lastRoll = rollDegrees;
             lastMotionPhase = motionPhase;
+            lastClothBottom = clothBottom;
         }
 
-        private void movePinnedEdge(float rollDegrees) {
+        private void movePinnedEdge(float rollDegrees, float clothBottom) {
             float angle = (float) Math.toRadians(rollDegrees);
             float rootX = POLE_AXIS_X + ATTACHMENT_RADIUS * (float) Math.cos(angle);
             float rootZ = POLE_AXIS_Z - ATTACHMENT_RADIUS * (float) Math.sin(angle);
@@ -311,14 +307,14 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
                 // Keep the old anchor position in the previous buffer so pole motion transfers momentum.
                 System.arraycopy(position[0][y], 0, previous[0][y], 0, 3);
                 position[0][y][0] = rootX;
-                position[0][y][1] = CLOTH_BOTTOM
+                position[0][y][1] = clothBottom
                         + FLAG_HEIGHT * (1.0f - y / (float) CLOTH_SEGMENTS);
                 position[0][y][2] = rootZ;
             }
         }
 
         private void integrate(float dt, double time, float rollDegrees,
-                               double motionPhase, boolean moving) {
+                               double motionPhase, boolean moving, float clothBottom) {
             float dtSquared = dt * dt;
             float damping = (float) Math.pow(DAMPING, dt * 60.0);
             float angle = (float) Math.toRadians(rollDegrees);
@@ -335,7 +331,7 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
 
                 for (int y = 0; y < GRID; y++) {
                     float v = y / (float) CLOTH_SEGMENTS;
-                    float baseY = CLOTH_BOTTOM + FLAG_HEIGHT * (1.0f - v);
+                    float baseY = clothBottom + FLAG_HEIGHT * (1.0f - v);
                     float px = position[x][y][0];
                     float py = position[x][y][1];
                     float pz = position[x][y][2];
@@ -355,7 +351,7 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
                     // A linked Lissajous path makes the free edge trace a soft figure-eight:
                     // vertical travel completes one loop while depth completes two.
                     float loopY = moving
-                            ? (float) (3.85 * Math.sin(lagPhase) * shapedU) : 0.0f;
+                            ? (float) (0.68 * Math.sin(lagPhase) * shapedU) : 0.0f;
                     float loopZ = moving
                             ? (float) (0.62 * Math.sin(2.0 * lagPhase + 0.25) * shapedU)
                             : 0.0f;
