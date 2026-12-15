@@ -75,15 +75,15 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
         };
 
         boolean moving = entity.isSwinging();
-        float poleRoll = moving ? entity.getPoleRollAngle(tickDelta) : 0.0f;
+        float poleRoll = entity.getPoleRollAngle(tickDelta);
+        float poleTilt = moving ? entity.getSwingDepthAngle(tickDelta) : 0.0f;
         double time = entity.getWorld() == null ? 0.0
                 : (entity.getWorld().getTime() + tickDelta) / 20.0;
         double motionPhase = entity.getMotionPhase(tickDelta);
 
-        // The pole stays upright and planted. The flag cloth itself slides down
-        // along the pole: high = raised, low = lowered close to the ground.
-        float lowering = moving ? (float) (0.5 - 0.5 * Math.cos(motionPhase)) : 0.0f;
-        float clothBottom = 7.0f - 6.5f * lowering;
+        // The cloth remains attached at its normal height on the pole.
+        // Raising/lowering is performed by swinging the entire pole-and-cloth
+        // assembly around the planted base, never by sliding the cloth down.
 
         // Keep one cloth simulation per installed position, even if Minecraft
         // refreshes/recreates the block-entity instance while the chunk remains loaded.
@@ -93,7 +93,7 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
         }
         ClothSimulation simulation = CLOTH_SIMULATIONS.computeIfAbsent(
                 entity.getPos().asLong(), ignored -> new ClothSimulation(entity.getPos().asLong()));
-        simulation.update(time, poleRoll, motionPhase, moving, clothBottom);
+        simulation.update(time, poleRoll, motionPhase, moving, CLOTH_BOTTOM);
 
         // Facing transform shared by the pole and the complete cloth surface.
         matrices.push();
@@ -101,8 +101,14 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
         matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(yaw));
         matrices.translate(-PIVOT_X, 0.0, -PIVOT_Z);
 
-        // The pole remains vertical. Only its tiny axial twist is shared with
-        // the cloth's attachment seam; lowering never swings the entire assembly sideways.
+        // Keep the pole foot fixed at the base and swing the complete assembly
+        // only in the front/back plane. The cloth and pole always move together.
+        matrices.push();
+        matrices.translate(PIVOT_X, 0.0, PIVOT_Z);
+        matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(poleTilt));
+        matrices.translate(-PIVOT_X, 0.0, -PIVOT_Z);
+
+        // Optional tiny pole-axis twist, applied around the same planted base.
         matrices.push();
         matrices.translate(PIVOT_X, 0.0, PIVOT_Z);
         matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(poleRoll));
@@ -115,7 +121,8 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
         VertexConsumer cloth = vertexConsumers.getBuffer(RenderLayer.getEntityCutoutNoCull(clothTexture));
         simulation.render(cloth, matrices, light, overlay);
 
-        matrices.pop();
+        matrices.pop(); // planted-base swing
+        matrices.pop(); // facing direction
     }
 
     private static void renderBox(VertexConsumer consumer, MatrixStack matrices,
