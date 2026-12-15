@@ -86,7 +86,7 @@ public class FlagPoleBlockEntity extends BlockEntity {
     public double getMotionPhase(float tickDelta) {
         if (getWorld() == null) return getMotionSeed();
         double seed = getMotionSeed();
-        double raw = (getWorld().getTime() + tickDelta) * 0.060 * getMotionSpeed() + seed;
+        double raw = (getWorld().getTime() + tickDelta) * 0.068 * getMotionSpeed() + seed;
         // A hand rhythm is never a perfect metronome: add several uneven corrections.
         return raw;
     }
