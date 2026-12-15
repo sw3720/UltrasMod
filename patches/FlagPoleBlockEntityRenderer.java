@@ -77,6 +77,9 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
         boolean moving = entity.isSwinging();
         float poleRoll = entity.getPoleRollAngle(tickDelta);
         float poleTilt = moving ? entity.getSwingDepthAngle(tickDelta) : 0.0f;
+        float poleSideTilt = moving ? entity.getSwingSideAngle(tickDelta) : 0.0f;
+        float orbitYaw = moving ? entity.getOverheadOrbitAngle(tickDelta) : 0.0f;
+        float clothInertiaLift = moving ? entity.getClothInertiaLift(tickDelta) : 0.0f;
         double time = entity.getWorld() == null ? 0.0
                 : (entity.getWorld().getTime() + tickDelta) / 20.0;
         double motionPhase = entity.getMotionPhase(tickDelta);
@@ -93,7 +96,7 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
         }
         ClothSimulation simulation = CLOTH_SIMULATIONS.computeIfAbsent(
                 entity.getPos().asLong(), ignored -> new ClothSimulation(entity.getPos().asLong()));
-        simulation.update(time, poleRoll, motionPhase, moving, CLOTH_BOTTOM);
+        simulation.update(time, poleRoll, motionPhase, moving, CLOTH_BOTTOM, clothInertiaLift);
 
         // Facing transform shared by the pole and the complete cloth surface.
         matrices.push();
@@ -105,7 +108,15 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
         // only in the front/back plane. The cloth and pole always move together.
         matrices.push();
         matrices.translate(PIVOT_X, 0.0, PIVOT_Z);
-        matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(-poleTilt));
+        if (entity.getMotionMode() == FlagPoleBlockEntity.MOTION_OVERHEAD_CIRCLE) {
+            // Constant lean, rotating around the vertical axis: a circle when viewed from above.
+            matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(orbitYaw));
+            matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(-poleTilt));
+        } else {
+            // Down/up stroke plus a second harmonic creates the standing figure-eight.
+            matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(-poleTilt));
+            matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(poleSideTilt));
+        }
         matrices.translate(-PIVOT_X, 0.0, -PIVOT_Z);
 
         // Optional tiny pole-axis twist, applied around the same planted base.
@@ -192,6 +203,7 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
         private double lastMotionPhase;
         private float lastRoll;
         private float lastClothBottom = CLOTH_BOTTOM;
+        private float lastInertiaLift;
 
         private ClothSimulation(long blockSeed) {
             long mixed = blockSeed;
@@ -241,7 +253,8 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
             }
         }
 
-        private void initialize(double time, float rollDegrees, double motionPhase, float clothBottom) {
+        private void initialize(double time, float rollDegrees, double motionPhase,
+                                 float clothBottom, float inertiaLift) {
             float angle = (float) Math.toRadians(rollDegrees);
             float directionX = (float) Math.cos(angle);
             float directionZ = -(float) Math.sin(angle);
@@ -262,12 +275,13 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
             lastRoll = rollDegrees;
             lastMotionPhase = motionPhase;
             lastClothBottom = clothBottom;
+            lastInertiaLift = inertiaLift;
         }
 
         private void update(double time, float rollDegrees, double motionPhase,
-                            boolean moving, float clothBottom) {
+                            boolean moving, float clothBottom, float inertiaLift) {
             if (!initialized) {
-                initialize(time, rollDegrees, motionPhase, clothBottom);
+                initialize(time, rollDegrees, motionPhase, clothBottom, inertiaLift);
                 return;
             }
             // A world-time correction must not rebuild the cloth from a flat sheet.
@@ -277,6 +291,7 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
                 lastRoll = rollDegrees;
                 lastMotionPhase = motionPhase;
                 lastClothBottom = clothBottom;
+                lastInertiaLift = inertiaLift;
                 for (int x = 0; x < GRID; x++) {
                     for (int y = 0; y < GRID; y++) {
                         System.arraycopy(position[x][y], 0, previous[x][y], 0, 3);
@@ -296,14 +311,16 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
                 double stepTime = lastTime + elapsed * alpha;
                 double stepPhase = lastMotionPhase + (motionPhase - lastMotionPhase) * alpha;
                 float stepClothBottom = lastClothBottom + (clothBottom - lastClothBottom) * alpha;
+                float stepInertiaLift = lastInertiaLift + (inertiaLift - lastInertiaLift) * alpha;
                 movePinnedEdge(stepRoll, stepClothBottom);
-                integrate(dt, stepTime, stepRoll, stepPhase, moving, stepClothBottom);
+                integrate(dt, stepTime, stepRoll, stepPhase, moving, stepClothBottom, stepInertiaLift);
                 solveLinks();
             }
             lastTime = time;
             lastRoll = rollDegrees;
             lastMotionPhase = motionPhase;
             lastClothBottom = clothBottom;
+            lastInertiaLift = inertiaLift;
         }
 
         private void movePinnedEdge(float rollDegrees, float clothBottom) {
@@ -321,7 +338,8 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
         }
 
         private void integrate(float dt, double time, float rollDegrees,
-                               double motionPhase, boolean moving, float clothBottom) {
+                               double motionPhase, boolean moving, float clothBottom,
+                               float inertiaLift) {
             float dtSquared = dt * dt;
             float damping = (float) Math.pow(DAMPING, dt * 60.0);
             float angle = (float) Math.toRadians(rollDegrees);
@@ -357,8 +375,10 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
                             + (v - 0.5) * 0.05 + windSeed * 0.008;
                     // A linked Lissajous path makes the free edge trace a soft figure-eight:
                     // vertical travel completes one loop while depth completes two.
+                    // During the pole's downstroke the free edge keeps moving upward
+                    // from inertia; it relaxes back as the pole is raised again.
                     float loopY = moving
-                            ? (float) (0.68 * Math.sin(lagPhase) * shapedU) : 0.0f;
+                            ? (inertiaLift + (float) (0.35 * Math.sin(lagPhase))) * shapedU : 0.0f;
                     float loopZ = moving
                             ? (float) (0.62 * Math.sin(2.0 * lagPhase + 0.25) * shapedU)
                             : 0.0f;
@@ -402,7 +422,7 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
                     float nextZ = pz + vz + accelerationZ * dtSquared;
                     // Keep the mesh within the figure-eight envelope so panels cannot
                     // whip through the pinned edge and knot around the pole.
-                    position[x][y][1] = baseY + Math.max(-4.0f, Math.min(1.35f, nextY - baseY));
+                    position[x][y][1] = baseY + Math.max(-4.0f, Math.min(3.2f, nextY - baseY));
                     position[x][y][2] = baseZ + Math.max(-0.90f, Math.min(0.90f, nextZ - baseZ));
                 }
             }
