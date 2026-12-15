@@ -105,7 +105,7 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
         // only in the front/back plane. The cloth and pole always move together.
         matrices.push();
         matrices.translate(PIVOT_X, 0.0, PIVOT_Z);
-        matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-poleTilt));
+        matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(-poleTilt));
         matrices.translate(-PIVOT_X, 0.0, -PIVOT_Z);
 
         // Optional tiny pole-axis twist, applied around the same planted base.
