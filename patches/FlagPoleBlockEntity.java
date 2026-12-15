@@ -13,7 +13,11 @@ import net.minecraft.util.math.BlockPos;
 
 /** Stores the individually phased, hand-waved motion of a supporter flag. */
 public class FlagPoleBlockEntity extends BlockEntity {
+    public static final int MOTION_FIGURE_EIGHT = 0;
+    public static final int MOTION_OVERHEAD_CIRCLE = 1;
+
     private boolean swinging = true;
+    private int motionMode = MOTION_FIGURE_EIGHT;
     private int customDesignId;
 
     public FlagPoleBlockEntity(BlockPos pos, BlockState state) {
@@ -31,6 +35,20 @@ public class FlagPoleBlockEntity extends BlockEntity {
 
     public boolean isSwinging() {
         return swinging;
+    }
+
+    public int getMotionMode() {
+        return motionMode;
+    }
+
+    /** Cycle the motion pattern for this flag only; persisted to its block entity. */
+    public int cycleMotionMode() {
+        motionMode = (motionMode + 1) % 2;
+        markDirty();
+        if (getWorld() instanceof ServerWorld serverWorld) {
+            serverWorld.getChunkManager().markForUpdate(getPos());
+        }
+        return motionMode;
     }
 
     public int getCustomDesignId() {
@@ -73,27 +91,39 @@ public class FlagPoleBlockEntity extends BlockEntity {
         return raw;
     }
 
-    /** Broad side stroke; the second harmonic makes the pole trace a tall figure-eight. */
+    /** Secondary axis for the standing figure-eight motion. */
     public float getSwingSideAngle(float tickDelta) {
-        if (!swinging || getWorld() == null) return 0.0f;
+        if (!swinging || getWorld() == null || motionMode != MOTION_FIGURE_EIGHT) return 0.0f;
         double p = getMotionPhase(tickDelta);
-        double seed = getMotionSeed();
-        return 0.0f;
+        return (float) (17.0 * Math.sin(2.0 * p));
     }
 
-    /** Smaller fore/aft movement keeps the pole from looking like a rigid metronome. */
+    /** Main down/up stroke for the figure-eight, or fixed lean for overhead circle. */
     public float getSwingDepthAngle(float tickDelta) {
         if (!swinging || getWorld() == null) return 0.0f;
+        if (motionMode == MOTION_OVERHEAD_CIRCLE) return 30.0f;
         double p = getMotionPhase(tickDelta);
-        double seed = getMotionSeed();
         return (float) (86.0 * (0.5 - 0.5 * Math.cos(p)));
     }
 
-    /** Limited twist only; no continuous spinning that winds the flag around the pole. */
-    public float getPoleRollAngle(float tickDelta) {
+    /** Azimuth of the overhead O-shaped motion. */
+    public float getOverheadOrbitAngle(float tickDelta) {
+        if (!swinging || getWorld() == null || motionMode != MOTION_OVERHEAD_CIRCLE) return 0.0f;
+        return (float) Math.toDegrees(getMotionPhase(tickDelta));
+    }
+
+    /** Inertial lift: during the downstroke the loose edge continues upward. */
+    public float getClothInertiaLift(float tickDelta) {
         if (!swinging || getWorld() == null) return 0.0f;
         double p = getMotionPhase(tickDelta);
-        double seed = getMotionSeed();
+        if (motionMode == MOTION_OVERHEAD_CIRCLE) {
+            return (float) (0.8 + 0.25 * Math.sin(p));
+        }
+        return (float) (2.6 * Math.max(0.0, Math.sin(p)));
+    }
+
+    /** No axial spin: prevents the cloth from winding around the pole. */
+    public float getPoleRollAngle(float tickDelta) {
         return 0.0f;
     }
 
@@ -101,6 +131,7 @@ public class FlagPoleBlockEntity extends BlockEntity {
     protected void writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
         super.writeNbt(nbt, registries);
         nbt.putBoolean("Swinging", swinging);
+        nbt.putInt("MotionMode", motionMode);
         nbt.putInt("CustomDesignId", customDesignId);
     }
 
@@ -108,6 +139,7 @@ public class FlagPoleBlockEntity extends BlockEntity {
     protected void readNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
         super.readNbt(nbt, registries);
         swinging = !nbt.contains("Swinging") || nbt.getBoolean("Swinging");
+        motionMode = Math.floorMod(nbt.getInt("MotionMode"), 2);
         customDesignId = Math.max(0, nbt.getInt("CustomDesignId"));
     }
 
