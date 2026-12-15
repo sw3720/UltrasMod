@@ -378,7 +378,7 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
                     // During the pole's downstroke the free edge keeps moving upward
                     // from inertia; it relaxes back as the pole is raised again.
                     float loopY = moving
-                            ? (inertiaLift + (float) (0.35 * Math.sin(lagPhase))) * shapedU : 0.0f;
+                            ? (inertiaLift + 0.18f * (float) Math.sin(lagPhase)) * shapedU : 0.0f;
                     float loopZ = moving
                             ? (float) (0.62 * Math.sin(2.0 * lagPhase + 0.25) * shapedU)
                             : 0.0f;
@@ -405,7 +405,7 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
                     float velocityY = vy / Math.max(dt, 1.0E-4f);
                     float velocityZ = vz / Math.max(dt, 1.0E-4f);
                     float loopAccelerationY = moving
-                            ? 7.2f * (loopY - currentY) - 4.8f * velocityY : 0.0f;
+                            ? 22.0f * (loopY - currentY) - 3.6f * velocityY : 0.0f;
                     float loopAccelerationZ = moving
                             ? 4.6f * (loopZ - currentZ) - 4.0f * velocityZ : 0.0f;
 
@@ -422,7 +422,7 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
                     float nextZ = pz + vz + accelerationZ * dtSquared;
                     // Keep the mesh within the figure-eight envelope so panels cannot
                     // whip through the pinned edge and knot around the pole.
-                    position[x][y][1] = baseY + Math.max(-4.0f, Math.min(3.2f, nextY - baseY));
+                    position[x][y][1] = baseY + Math.max(-4.0f, Math.min(4.8f, nextY - baseY));
                     position[x][y][2] = baseZ + Math.max(-0.90f, Math.min(0.90f, nextZ - baseZ));
                 }
             }
