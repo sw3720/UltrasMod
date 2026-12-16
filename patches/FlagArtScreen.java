@@ -25,7 +25,7 @@ import javax.swing.filechooser.FileNameExtensionFilter;
 
 /** Per-canvas pixel editor. Every placed flag/banner owns a separate texture slot. */
 public class FlagArtScreen extends Screen {
-    private static final int PIXELS_PER_BLOCK = 8;
+    private static final int PIXELS_PER_BLOCK = 32;
     private static final int MAX_PIXEL_SIZE = 8;
     private static final int CLOTH_FRAME_COUNT = 16;
     private static final int[] COLORS = {
@@ -43,7 +43,7 @@ public class FlagArtScreen extends Screen {
     private int canvasX, canvasY, pixelSize, paletteY;
     private boolean bucketTool, backgroundMode, textTool;
     private String textInput = "";
-    private int textSize = 10;
+    private int textSize = 20;
     private TextFieldWidget textField;
     private TextFieldWidget designNameField;
     private String statusMessage = "사진을 이 화면으로 끌어 놓아도 도안에 적용됩니다.";
@@ -53,8 +53,8 @@ public class FlagArtScreen extends Screen {
         this.banner = banner;
         this.designId = Math.floorMod(designId, 64);
         this.targetPos = targetPos.toImmutable();
-        this.canvasWidth = (banner ? 12 : 5) * PIXELS_PER_BLOCK;
-        this.canvasHeight = (banner ? 3 : 5) * PIXELS_PER_BLOCK;
+        this.canvasWidth = (banner ? 12 : 3) * PIXELS_PER_BLOCK;
+        this.canvasHeight = (banner ? 3 : 3) * PIXELS_PER_BLOCK;
         this.pixels = new int[canvasHeight][canvasWidth];
         for (int y = 0; y < canvasHeight; y++) java.util.Arrays.fill(pixels[y], COLORS[0]);
         loadExistingDesign();
@@ -97,7 +97,7 @@ public class FlagArtScreen extends Screen {
             textSize = Math.max(6, textSize - 1);
         }).dimensions(width / 2 + 111, paletteY + 50, 28, 20).build());
         addDrawableChild(ButtonWidget.builder(Text.literal("A+"), button -> {
-            textSize = Math.min(18, textSize + 1);
+            textSize = Math.min(36, textSize + 1);
         }).dimensions(width / 2 + 143, paletteY + 50, 28, 20).build());
 
         designNameField = new TextFieldWidget(textRenderer, width / 2 - 145,
@@ -122,7 +122,7 @@ public class FlagArtScreen extends Screen {
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         renderBackground(context, mouseX, mouseY, delta);
-        String ratio = banner ? "12×3 블록 · 96×24 도트" : "5×5 블록 · 40×40 도트";
+        String ratio = banner ? "12×3 블록 · 384×96 도트" : "3×3 블록 · 96×96 도트";
         context.drawCenteredTextWithShadow(textRenderer, title, width / 2, 17, 0xFFFFFF);
         context.drawCenteredTextWithShadow(textRenderer, ratio + " · 개별 디자인 " + (designId + 1) + "/64",
                 width / 2, 31, 0xD0D0D0);
@@ -347,8 +347,9 @@ public class FlagArtScreen extends Screen {
             BufferedImage image = ImageIO.read(saved.toFile());
             if (image == null) return;
             // Saved textures are 16 vertically stacked animation frames; read only frame zero.
-            int sourceFrameHeight = image.getHeight() >= CLOTH_FRAME_COUNT
-                    && image.getHeight() % CLOTH_FRAME_COUNT == 0
+            boolean animatedSheet = image.getHeight() >= image.getWidth() * 2
+                    && image.getHeight() % CLOTH_FRAME_COUNT == 0;
+            int sourceFrameHeight = animatedSheet
                     ? image.getHeight() / CLOTH_FRAME_COUNT : image.getHeight();
             sourceFrameHeight = Math.min(sourceFrameHeight, image.getHeight());
             BufferedImage scaled = new BufferedImage(canvasWidth, canvasHeight, BufferedImage.TYPE_INT_ARGB);
@@ -376,7 +377,8 @@ public class FlagArtScreen extends Screen {
             if (safeName.length() > 48) safeName = safeName.substring(0, 48);
 
             final String savedDesignName = safeName;
-            BufferedImage staticCloth = buildStaticCloth();
+            BufferedImage canvasCloth = buildStaticCloth();
+            BufferedImage staticCloth = scalePixelArt(canvasCloth, 480, 480);
             ImageIO.write(staticCloth, "PNG", libraryDirectory.resolve(safeName + ".png").toFile());
 
             Path packRoot = FabricLoader.getInstance().getGameDir()
@@ -451,6 +453,16 @@ public class FlagArtScreen extends Screen {
             statusMessage = "도안 저장 실패: " + exception.getMessage();
             if (client.player != null) client.player.sendMessage(Text.literal(statusMessage), false);
         }
+    }
+
+    private static BufferedImage scalePixelArt(BufferedImage source, int width, int height) {
+        BufferedImage scaled = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D graphics = scaled.createGraphics();
+        graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION,
+                RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
+        graphics.drawImage(source, 0, 0, width, height, null);
+        graphics.dispose();
+        return scaled;
     }
 
     private BufferedImage buildStaticCloth() {
