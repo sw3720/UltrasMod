@@ -373,14 +373,17 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
                     // the free edge: pole up = cloth falls back; pole down = cloth lifts.
                     double lagPhase = motionPhase - 0.95 - u * 0.18
                             + (v - 0.5) * 0.05 + windSeed * 0.008;
-                    // A linked Lissajous path makes the free edge trace a soft figure-eight:
-                    // vertical travel completes one loop while depth completes two.
-                    // During the pole's downstroke the free edge keeps moving upward
-                    // from inertia; it relaxes back as the pole is raised again.
+                    // The loose edge traces a visible, front-facing figure-eight:
+                    // horizontal displacement completes two lobes while vertical travel
+                    // completes one. The phase places the upward crest on the pole downstroke.
+                    double wavePhase = lagPhase + Math.PI * 0.25;
+                    float loopX = moving
+                            ? (float) (1.35 * Math.sin(2.0 * wavePhase) * shapedU) : 0.0f;
                     float loopY = moving
-                            ? (inertiaLift + 0.18f * (float) Math.sin(lagPhase)) * shapedU : 0.0f;
+                            ? (1.55f * (float) Math.sin(wavePhase)
+                                + inertiaLift * 0.55f) * shapedU : 0.0f;
                     float loopZ = moving
-                            ? (float) (0.62 * Math.sin(2.0 * lagPhase + 0.25) * shapedU)
+                            ? (float) (0.38 * Math.sin(2.0 * wavePhase + 0.25) * shapedU)
                             : 0.0f;
 
                     double windPhase = time * (2.55 * windSpeed) - u * 7.8
@@ -400,28 +403,32 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
                                 + Math.cos(time * 0.85 + u * 2.8 + windSeed) * 0.15f)
                             : 0.0f;
 
+                    float currentX = px - baseX;
                     float currentY = py - baseY;
                     float currentZ = pz - baseZ;
+                    float velocityX = vx / Math.max(dt, 1.0E-4f);
                     float velocityY = vy / Math.max(dt, 1.0E-4f);
                     float velocityZ = vz / Math.max(dt, 1.0E-4f);
+                    float loopAccelerationX = moving
+                            ? 5.2f * (loopX - currentX) - 4.2f * velocityX : 0.0f;
                     float loopAccelerationY = moving
                             ? 22.0f * (loopY - currentY) - 3.6f * velocityY : 0.0f;
                     float loopAccelerationZ = moving
                             ? 4.6f * (loopZ - currentZ) - 4.0f * velocityZ : 0.0f;
 
                     float gravity = moving ? -0.65f : 0.0f;
-                    float accelerationX = windX * (0.18f + 0.82f * u);
+                    float accelerationX = windX * (0.18f + 0.82f * u) + loopAccelerationX;
                     float accelerationY = gravity + flutterY + loopAccelerationY;
                     float accelerationZ = windZ * (0.18f + 0.82f * u) + loopAccelerationZ;
 
                     previous[x][y][0] = px;
                     previous[x][y][1] = py;
                     previous[x][y][2] = pz;
-                    position[x][y][0] = px + vx + accelerationX * dtSquared;
+                    float nextX = px + vx + accelerationX * dtSquared;
                     float nextY = py + vy + accelerationY * dtSquared;
                     float nextZ = pz + vz + accelerationZ * dtSquared;
-                    // Keep the mesh within the figure-eight envelope so panels cannot
-                    // whip through the pinned edge and knot around the pole.
+                    // Keep the cloth's visible figure-eight motion bounded at the loose edge.
+                    position[x][y][0] = baseX + Math.max(-1.5f, Math.min(1.5f, nextX - baseX));
                     position[x][y][1] = baseY + Math.max(-4.0f, Math.min(4.8f, nextY - baseY));
                     position[x][y][2] = baseZ + Math.max(-0.90f, Math.min(0.90f, nextZ - baseZ));
                 }
