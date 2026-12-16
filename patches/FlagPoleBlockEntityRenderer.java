@@ -430,7 +430,7 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
                     float nextZ = pz + vz + accelerationZ * dtSquared;
                     // Keep the cloth's visible figure-eight motion bounded at the loose edge.
                     position[x][y][0] = baseX + Math.max(-1.5f, Math.min(1.5f, nextX - baseX));
-                    position[x][y][1] = baseY + Math.max(1.35f * shapedU, Math.min(4.8f, nextY - baseY));
+                    position[x][y][1] = baseY + Math.max(2.4f * shapedU, Math.min(4.8f, nextY - baseY));
                     position[x][y][2] = baseZ + Math.max(-0.90f, Math.min(0.90f, nextZ - baseZ));
                 }
             }
@@ -477,7 +477,7 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
         private void enforceMinimumLift(float clothBottom) {
             for (int x = 1; x < GRID; x++) {
                 float u = x / (float) CLOTH_SEGMENTS;
-                float minimumLift = 1.35f * (float) Math.pow(u, 1.08);
+                float minimumLift = 2.4f * (float) Math.pow(u, 1.08);
                 for (int y = 0; y < GRID; y++) {
                     float baseY = clothBottom
                             + FLAG_HEIGHT * (1.0f - y / (float) CLOTH_SEGMENTS);
