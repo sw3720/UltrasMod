@@ -514,7 +514,7 @@ particle_definitions = {
 }
 for particle_name, definition in particle_definitions.items():
     (particle_definition_dir / f"{particle_name}.json").write_text(
-        json.dumps(definition, ensure_ascii=False, indent=2) + "\\n",
+        json.dumps(definition, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8"
     )
 
