@@ -11,8 +11,7 @@ import kr.ultrasmod.item.UltrasFanStandItem;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
-import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.fabricmc.fabric.api.particle.v1.FabricParticleTypes;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.decoration.ArmorStandEntity;
@@ -33,32 +32,17 @@ import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.block.entity.BlockEntityType;
 import net.minecraft.sound.SoundEvent;
+import net.minecraft.particle.SimpleParticleType;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.util.ActionResult;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
-import net.minecraft.network.RegistryByteBuf;
-import net.minecraft.network.codec.PacketCodec;
-import net.minecraft.network.packet.CustomPayload;
 import java.util.Map;
 import java.util.UUID;
 import java.util.WeakHashMap;
 
 public class UltrasMod implements ModInitializer {
     public static final String MOD_ID = "ultrasmod";
-
-    /** Empty client-to-server request sent by the flare item's left-click handler. */
-    public record TriggerFlarePayload() implements CustomPayload {
-        public static final CustomPayload.Id<TriggerFlarePayload> ID =
-                new CustomPayload.Id<>(Identifier.of(MOD_ID, "trigger_flare"));
-        public static final PacketCodec<RegistryByteBuf, TriggerFlarePayload> CODEC =
-                PacketCodec.unit(new TriggerFlarePayload());
-
-        @Override
-        public CustomPayload.Id<? extends CustomPayload> getId() {
-            return ID;
-        }
-    }
 
     private static final RegistryKey<ItemGroup> ULTRAS_GROUP_KEY =
             RegistryKey.of(RegistryKeys.ITEM_GROUP, id("ultras"));
@@ -135,6 +119,11 @@ public class UltrasMod implements ModInitializer {
     public static final SoundEvent DRUM_SOUND = registerSound("drum_hit");
     public static final SoundEvent CLAPPER_SOUND = registerSound("clapper");
 
+    // Mod-owned translucent particles for the supporter flare. No vanilla firework particles.
+    public static final SimpleParticleType RED_FLARE_SMOKE = registerParticle("red_flare_smoke");
+    public static final SimpleParticleType RED_FLARE_ASH = registerParticle("red_flare_ash");
+    public static final SimpleParticleType RED_FLARE_CORE = registerParticle("red_flare_core");
+
     public static final Item SUPPORTER_SCARF = registerItem("supporter_scarf");
     // Green is the default large flag; other variants match the stand's uniform color.
     public static final Item SUPPORTER_HAND_FLAG = registerItem("supporter_hand_flag");
@@ -198,6 +187,10 @@ public class UltrasMod implements ModInitializer {
     private static SoundEvent registerSound(String path) {
         Identifier soundId = id(path);
         return Registry.register(Registries.SOUND_EVENT, soundId, SoundEvent.of(soundId));
+    }
+
+    private static SimpleParticleType registerParticle(String path) {
+        return Registry.register(Registries.PARTICLE_TYPE, id(path), FabricParticleTypes.simple());
     }
 
     private static Item.Settings itemSettings(String name) {
@@ -492,10 +485,6 @@ public class UltrasMod implements ModInitializer {
     @Override
     public void onInitialize() {
         // Only actively cheering stands are updated. Idle stands are never scanned.
-        PayloadTypeRegistry.playC2S().register(TriggerFlarePayload.ID, TriggerFlarePayload.CODEC);
-        ServerPlayNetworking.registerGlobalReceiver(TriggerFlarePayload.ID,
-                (payload, context) -> SupporterSmokeItem.triggerVisibleSupporters(context.player()));
-
         ServerTickEvents.END_WORLD_TICK.register(world -> {
             tickActiveSupporters(world);
             SupporterSmokeItem.tick(world);
