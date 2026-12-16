@@ -119,9 +119,9 @@ public class FlagPoleBlockEntity extends BlockEntity {
         if (motionMode == MOTION_OVERHEAD_CIRCLE) {
             return (float) (1.0 + 0.18 * Math.sin(p));
         }
-        // The pole tip drops while |sin(p)| grows; sin(2p) is positive on both downstrokes.
-        // Keep a continuous upward bias; the downstroke adds a stronger inertial kick.
-        return (float) (0.85 + 1.8 * Math.max(0.0, Math.sin(2.0 * p)));
+        // Cloth momentum builds smoothly as the pole approaches either end of its stroke.
+        // The lift peaks slightly after the pole leans, then fades rather than snapping off.
+        return (float) (0.16 + 1.45 * Math.abs(Math.sin(p - 0.32)));
     }
 
     /** No axial spin: prevents the cloth from winding around the pole. */
