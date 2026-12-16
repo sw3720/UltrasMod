@@ -134,7 +134,7 @@ public class SupporterSmokeItem extends Item {
                 || hit.getPos().squaredDistanceTo(eye) >= distance * distance - 0.25;
     }
 
-    /** Called once per server-world tick. All visible effects use mod-owned particles. */
+    /** Called once per server-world tick. Smoke uses Minecraft's campfire plume, not fireworks. */
     public static void tick(ServerWorld world) {
         List<Flare> flares = ACTIVE_FLARES.get(world);
         if (flares == null || flares.isEmpty()) return;
@@ -148,37 +148,28 @@ public class SupporterSmokeItem extends Item {
             }
             if (age % flare.interval != 0) continue;
 
-            double expansion = 0.18 + Math.min(1.35, age * 0.006);
-            double swayX = Math.sin((age + flare.phase) * 0.105) * 0.28;
-            double swayZ = Math.cos((age + flare.phase) * 0.087) * 0.24;
+            double swayX = Math.sin((age + flare.phase) * 0.105) * 0.18;
+            double swayZ = Math.cos((age + flare.phase) * 0.087) * 0.16;
 
-            // Bright, compact hot centre at the exact installed stand position.
-            world.spawnParticles(UltrasMod.RED_FLARE_CORE, true, true,
-                    flare.x, flare.y + 0.62, flare.z,
-                    flare.density * 3, 0.14, 0.20, 0.14, 0.012);
+            // Low, dense campfire smoke starts exactly at the installed supporter stand.
+            world.spawnParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, true, true,
+                    flare.x, flare.y + 0.55, flare.z,
+                    flare.density * 3, 0.20, 0.18, 0.20, 0.004);
 
-            // Dense red smoke rises in overlapping billows rather than a firework burst.
-            for (int height = 1; height <= PLUME_HEIGHT; height += 3) {
-                double heightProgress = height / (double) PLUME_HEIGHT;
-                double layerWave = Math.sin((age + flare.phase) * 0.105 + height * 0.24) * 0.12;
-                double radius = expansion * (0.34 + heightProgress * 0.56);
-                int count = flare.density * (heightProgress < 0.55 ? 5 : 4);
-                world.spawnParticles(UltrasMod.RED_FLARE_SMOKE, true, true,
-                        flare.x + swayX + layerWave,
+            // Taller signal smoke carries the same plume upward, with a subtle side drift.
+            world.spawnParticles(ParticleTypes.CAMPFIRE_SIGNAL_SMOKE, true, true,
+                    flare.x + swayX, flare.y + 1.25, flare.z + swayZ,
+                    flare.density * 2, 0.13, 0.28, 0.13, 0.003);
+
+            // Additional overlapping campfire wisps keep the column visually continuous.
+            for (int height = 3; height <= PLUME_HEIGHT; height += 5) {
+                double progress = height / (double) PLUME_HEIGHT;
+                double radius = 0.20 + progress * 0.68;
+                world.spawnParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, true, true,
+                        flare.x + swayX * (1.0 + progress),
                         flare.y + height,
-                        flare.z + swayZ - layerWave,
-                        count, radius, 1.05, radius, 0.020);
-            }
-
-            // Dark ash-grey smoke gradually replaces the red body near the top.
-            for (int height = 10; height <= PLUME_HEIGHT + 5; height += 5) {
-                double heightProgress = height / (double) (PLUME_HEIGHT + 5);
-                double radius = expansion * (0.42 + heightProgress * 0.72);
-                world.spawnParticles(UltrasMod.RED_FLARE_ASH, true, true,
-                        flare.x + swayX * 1.25,
-                        flare.y + height,
-                        flare.z + swayZ * 1.25,
-                        flare.density * 3, radius, 1.45, radius, 0.014);
+                        flare.z + swayZ * (1.0 + progress),
+                        flare.density * 2, radius, 0.90, radius, 0.0025);
             }
         }
 
