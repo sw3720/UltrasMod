@@ -11,7 +11,6 @@ import kr.ultrasmod.item.UltrasFanStandItem;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
-import net.fabricmc.fabric.api.particle.v1.FabricParticleTypes;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.decoration.ArmorStandEntity;
@@ -32,7 +31,6 @@ import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.block.entity.BlockEntityType;
 import net.minecraft.sound.SoundEvent;
-import net.minecraft.particle.SimpleParticleType;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.util.ActionResult;
 import net.minecraft.text.Text;
@@ -119,10 +117,6 @@ public class UltrasMod implements ModInitializer {
     public static final SoundEvent DRUM_SOUND = registerSound("drum_hit");
     public static final SoundEvent CLAPPER_SOUND = registerSound("clapper");
 
-    // Mod-owned translucent particles for the supporter flare. No vanilla firework particles.
-    public static final SimpleParticleType RED_FLARE_SMOKE = registerParticle("red_flare_smoke");
-    public static final SimpleParticleType RED_FLARE_ASH = registerParticle("red_flare_ash");
-    public static final SimpleParticleType RED_FLARE_CORE = registerParticle("red_flare_core");
 
     public static final Item SUPPORTER_SCARF = registerItem("supporter_scarf");
     // Green is the default large flag; other variants match the stand's uniform color.
@@ -187,10 +181,6 @@ public class UltrasMod implements ModInitializer {
     private static SoundEvent registerSound(String path) {
         Identifier soundId = id(path);
         return Registry.register(Registries.SOUND_EVENT, soundId, SoundEvent.of(soundId));
-    }
-
-    private static SimpleParticleType registerParticle(String path) {
-        return Registry.register(Registries.PARTICLE_TYPE, id(path), FabricParticleTypes.simple());
     }
 
     private static Item.Settings itemSettings(String name) {
