@@ -315,7 +315,6 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
                 movePinnedEdge(stepRoll, stepClothBottom);
                 integrate(dt, stepTime, stepRoll, stepPhase, moving, stepClothBottom, stepInertiaLift);
                 solveLinks();
-                if (moving) enforceMinimumLift(stepClothBottom);
             }
             lastTime = time;
             lastRoll = rollDegrees;
@@ -380,9 +379,14 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
                     double wavePhase = lagPhase + Math.PI * 0.25;
                     float loopX = moving
                             ? (float) (0.62 * Math.sin(2.0 * wavePhase) * shapedU) : 0.0f;
+                    // A smooth inertial lift pulse peaks just after the pole's downstroke.
+                    // Unlike a hard minimum-height clamp, the spring eases the cloth upward
+                    // and lets gravity and cloth tension pull it back down naturally.
+                    float liftPulse = (float) Math.pow(
+                            Math.abs(Math.sin(lagPhase + 0.82)), 1.35);
                     float loopY = moving
-                            ? (1.65f + 1.35f * (float) Math.sin(wavePhase)
-                                + inertiaLift * 0.55f) * shapedU : 0.0f;
+                            ? (0.18f + 3.20f * liftPulse + inertiaLift * 0.48f) * shapedU
+                            : 0.0f;
                     float loopZ = moving
                             ? (float) (0.38 * Math.sin(2.0 * wavePhase + 0.25) * shapedU)
                             : 0.0f;
@@ -413,11 +417,11 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
                     float loopAccelerationX = moving
                             ? 5.2f * (loopX - currentX) - 4.2f * velocityX : 0.0f;
                     float loopAccelerationY = moving
-                            ? 22.0f * (loopY - currentY) - 3.6f * velocityY : 0.0f;
+                            ? 17.5f * (loopY - currentY) - 5.0f * velocityY : 0.0f;
                     float loopAccelerationZ = moving
                             ? 4.6f * (loopZ - currentZ) - 4.0f * velocityZ : 0.0f;
 
-                    float gravity = moving ? -0.25f : 0.0f;
+                    float gravity = moving ? -0.55f : 0.0f;
                     float accelerationX = windX * (0.18f + 0.82f * u) + loopAccelerationX;
                     float accelerationY = gravity + flutterY + loopAccelerationY;
                     float accelerationZ = windZ * (0.18f + 0.82f * u) + loopAccelerationZ;
@@ -430,7 +434,7 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
                     float nextZ = pz + vz + accelerationZ * dtSquared;
                     // Keep the cloth's visible figure-eight motion bounded at the loose edge.
                     position[x][y][0] = baseX + Math.max(-1.5f, Math.min(1.5f, nextX - baseX));
-                    position[x][y][1] = baseY + Math.max(2.4f * shapedU, Math.min(4.8f, nextY - baseY));
+                    position[x][y][1] = baseY + Math.max(-0.45f, Math.min(4.8f, nextY - baseY));
                     position[x][y][2] = baseZ + Math.max(-0.90f, Math.min(0.90f, nextZ - baseZ));
                 }
             }
@@ -468,25 +472,6 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
                         b[0] -= dx * half;
                         b[1] -= dy * half;
                         b[2] -= dz * half;
-                    }
-                }
-            }
-        }
-
-        /** Keeps the free cloth edge above its resting height throughout the wave. */
-        private void enforceMinimumLift(float clothBottom) {
-            for (int x = 1; x < GRID; x++) {
-                float u = x / (float) CLOTH_SEGMENTS;
-                float minimumLift = 2.4f * (float) Math.pow(u, 1.08);
-                for (int y = 0; y < GRID; y++) {
-                    float baseY = clothBottom
-                            + FLAG_HEIGHT * (1.0f - y / (float) CLOTH_SEGMENTS);
-                    float minimumY = baseY + minimumLift;
-                    if (position[x][y][1] < minimumY) {
-                        float correction = minimumY - position[x][y][1];
-                        position[x][y][1] = minimumY;
-                        // Shift the previous point equally so the correction does not create a fake velocity spike.
-                        previous[x][y][1] += correction;
                     }
                 }
             }
