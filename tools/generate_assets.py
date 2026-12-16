@@ -150,7 +150,12 @@ for kind, (frame_width, frame_height) in {"flag": (160, 160), "banner": (256, 64
     sheet.save(texture_path, optimize=True)
     # A single-frame copy is used by the block-entity renderer, which animates a deforming mesh itself.
     static_path = OUT / "block" / f"{kind}_cloth_static.png"
-    sheet.crop((0, 0, frame_width, frame_height)).save(static_path, optimize=True)
+    static_frame = sheet.crop((0, 0, frame_width, frame_height))
+    # The block-entity flag renderer uses a high-resolution static surface.
+    # Keep the animated compatibility sheet compact, but render the flag art at 480px.
+    if kind == "flag":
+        static_frame = static_frame.resize((480, 480), Image.Resampling.NEAREST)
+    static_frame.save(static_path, optimize=True)
     metadata_path = texture_path.with_name(texture_path.name + ".mcmeta")
     if frame_count > 1:
         metadata_path.write_text(
@@ -471,7 +476,7 @@ def write_canvas_models(block_name, texture_name, width, height):
             shutil.copyfile(static_base, textures_dir / f"{numbered_texture}_static.png")
         if base_meta.exists():
             shutil.copyfile(base_meta, textures_dir / f"{numbered_texture}.png.mcmeta")
-        for part in range(36):
+        for part in range(width * height):
             column = part % width
             row = part // width
             u0 = 16.0 * column / width
@@ -533,7 +538,7 @@ def write_canvas_models(block_name, texture_name, width, height):
         json.dumps(item_model, indent=2) + "\n", encoding="utf-8"
     )
 
-write_canvas_models("supporter_flag", "flag_cloth", 5, 5)
+write_canvas_models("supporter_flag", "flag_cloth", 3, 3)
 write_canvas_models("supporter_banner", "banner_cloth", 12, 3)
 
 # Clean up old spawn-egg item models and obsolete zombie texture.
