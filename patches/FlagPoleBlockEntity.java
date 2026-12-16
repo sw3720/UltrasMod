@@ -117,10 +117,11 @@ public class FlagPoleBlockEntity extends BlockEntity {
         if (!swinging || getWorld() == null) return 0.0f;
         double p = getMotionPhase(tickDelta);
         if (motionMode == MOTION_OVERHEAD_CIRCLE) {
-            return (float) (0.8 + 0.25 * Math.sin(p));
+            return (float) (1.0 + 0.18 * Math.sin(p));
         }
         // The pole tip drops while |sin(p)| grows; sin(2p) is positive on both downstrokes.
-        return (float) (4.8 * Math.max(0.0, Math.sin(2.0 * p)));
+        // Keep a continuous upward bias; the downstroke adds a stronger inertial kick.
+        return (float) (0.85 + 1.8 * Math.max(0.0, Math.sin(2.0 * p)));
     }
 
     /** No axial spin: prevents the cloth from winding around the pole. */
