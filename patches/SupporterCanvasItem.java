@@ -34,7 +34,7 @@ public class SupporterCanvasItem extends BlockItem {
         if (world.isClient) return ActionResult.SUCCESS;
 
         BlockPos clickedPos = context.getBlockPos();
-        boolean isLargeFlag = width == 5 && height == 5;
+        boolean isLargeFlag = width == 3 && height == 3;
         BlockPos anchor;
         if (isLargeFlag) {
             if (context.getSide() != Direction.UP
