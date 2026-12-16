@@ -2,7 +2,7 @@
 """Generate original deterministic supporter textures and sound effects."""
 from pathlib import Path
 import json, math, random, shutil, struct, subprocess, sys, wave
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
 OUT = Path(sys.argv[1])
 CLOTH_FRAME_COUNT = 16
@@ -450,6 +450,73 @@ for locale in ("ko_kr", "en_us"):
 
 print(f"Generated enhanced pixel art, animated cloth, and original OGG audio in {OUT}")
 
+
+
+# Original, mod-owned translucent sprites for the in-game supporter flare.
+# These are soft alpha textures, not vanilla firework or explosion sprites.
+particle_texture_dir = OUT / "particle"
+particle_texture_dir.mkdir(parents=True, exist_ok=True)
+particle_definition_dir = OUT.parent / "particles"
+particle_definition_dir.mkdir(parents=True, exist_ok=True)
+
+def make_soft_smoke_sprite(seed):
+    size = 128
+    rng = random.Random(seed)
+    mask = Image.new("L", (size, size), 0)
+    draw = ImageDraw.Draw(mask)
+
+    # Overlapping uneven puffs create a soft, irregular cloud silhouette.
+    for index in range(22):
+        cx = rng.gauss(64, 17)
+        cy = rng.gauss(64, 16)
+        rx = rng.uniform(12, 31)
+        ry = rng.uniform(13, 30)
+        opacity = rng.randint(38, 105)
+        draw.ellipse((cx-rx, cy-ry, cx+rx, cy+ry), fill=opacity)
+
+    mask = mask.filter(ImageFilter.GaussianBlur(7.5))
+    sprite = Image.new("RGBA", (size, size), (255, 255, 255, 0))
+    source = mask.load()
+    target = sprite.load()
+    for y in range(size):
+        for x in range(size):
+            value = source[x, y]
+            if value < 2:
+                continue
+            # Break up the cloud edge and interior so it does not read as a flat disk.
+            noise = 0.68 + 0.32 * rng.random()
+            edge = max(0.0, min(1.0, (1.0 - abs(x-64)/78.0) * (1.0 - abs(y-64)/78.0)))
+            alpha = max(0, min(205, int(value * noise * edge * 1.45)))
+            target[x, y] = (255, 255, 255, alpha)
+    return sprite
+
+def make_hot_glow_sprite():
+    size = 128
+    sprite = Image.new("RGBA", (size, size), (255, 255, 255, 0))
+    pixels = sprite.load()
+    for y in range(size):
+        for x in range(size):
+            dx = (x + 0.5 - size/2) / (size/2)
+            dy = (y + 0.5 - size/2) / (size/2)
+            distance = math.sqrt(dx*dx + dy*dy)
+            halo = max(0.0, 1.0 - distance)
+            alpha = int(235 * halo * halo * (0.82 + 0.18 * math.cos(distance * 18.0)))
+            pixels[x, y] = (255, 255, 255, max(0, min(235, alpha)))
+    return sprite
+
+make_soft_smoke_sprite(7319).save(particle_texture_dir / "flare_smoke.png", optimize=True)
+make_hot_glow_sprite().save(particle_texture_dir / "flare_glow.png", optimize=True)
+
+particle_definitions = {
+    "red_flare_smoke": {"textures": ["ultrasmod:flare_smoke"]},
+    "red_flare_ash": {"textures": ["ultrasmod:flare_smoke"]},
+    "red_flare_core": {"textures": ["ultrasmod:flare_glow"]},
+}
+for particle_name, definition in particle_definitions.items():
+    (particle_definition_dir / f"{particle_name}.json").write_text(
+        json.dumps(definition, ensure_ascii=False, indent=2) + "\\n",
+        encoding="utf-8"
+    )
 
 # Each independently placed canvas is assigned one of 64 texture slots.
 DESIGN_SLOTS = 64
