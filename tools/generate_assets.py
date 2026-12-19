@@ -345,10 +345,10 @@ def write_flag_family(prefix, draw_flag, third_scale, first_scale):
             "parent": "minecraft:item/generated",
             "textures": {"layer0": f"ultrasmod:item/{flag_name}"},
             "display": display
-        }, indent=2) + "\\n", encoding="utf-8")
+        }, indent=2) + "\n", encoding="utf-8")
         (item_definition_dir / f"{flag_name}.json").write_text(json.dumps({
             "model": {"type": "minecraft:model", "model": f"ultrasmod:item/{flag_name}"}
-        }, indent=2) + "\\n", encoding="utf-8")
+        }, indent=2) + "\n", encoding="utf-8")
 
 
 write_flag_family("supporter_medium_flag", draw_medium_flag, 2.15, 1.55)
