@@ -281,6 +281,80 @@ for team, rgb in teams.items():
     }, indent=2) + "\n", encoding="utf-8")
 
 
+def draw_medium_flag(rgb):
+    im = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    dark = (15, 20, 16, 255)
+    pale = (244, 244, 228, 255)
+    colour = tuple(rgb) + (255,)
+    d.line((9, 3, 9, 62), fill=dark, width=5)
+    d.line((9, 4, 9, 61), fill=(145, 110, 72, 255), width=2)
+    d.polygon([(13, 9), (56, 11), (54, 51), (13, 49)], fill=colour, outline=dark)
+    d.line((16, 13, 53, 15), fill=pale, width=2)
+    d.line((15, 45, 51, 47), fill=pale, width=2)
+    d.polygon([(18, 17), (25, 18), (43, 42), (36, 42)], fill=pale)
+    d.polygon([(50, 17), (43, 18), (25, 42), (32, 42)], fill=(8, 28, 17, 255))
+    d.ellipse((29, 24, 43, 38), fill=dark, outline=pale, width=2)
+    d.polygon([(36, 25), (39, 30), (44, 31), (40, 35), (41, 40),
+               (36, 37), (31, 40), (32, 35), (28, 31), (34, 30)], fill=pale)
+    return im
+
+
+def draw_mini_flag(rgb):
+    im = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    dark = (15, 20, 16, 255)
+    pale = (244, 244, 228, 255)
+    colour = tuple(rgb) + (255,)
+    d.line((14, 17, 14, 58), fill=dark, width=4)
+    d.line((14, 18, 14, 57), fill=(145, 110, 72, 255), width=2)
+    d.polygon([(18, 20), (49, 21), (47, 45), (18, 44)], fill=colour, outline=dark)
+    d.line((20, 23, 46, 24), fill=pale, width=2)
+    d.line((20, 40, 45, 41), fill=pale, width=1)
+    d.polygon([(23, 27), (28, 27), (40, 39), (35, 39)], fill=pale)
+    d.polygon([(44, 27), (39, 27), (28, 39), (33, 39)], fill=(8, 28, 17, 255))
+    d.ellipse((30, 28, 40, 38), fill=dark, outline=pale, width=1)
+    d.polygon([(35, 29), (37, 32), (40, 33), (38, 35), (38, 38),
+               (35, 36), (32, 38), (33, 35), (30, 33), (33, 32)], fill=pale)
+    return im
+
+
+def write_flag_family(prefix, draw_flag, third_scale, first_scale):
+    for team, rgb in teams.items():
+        flag_name = prefix if team == "green" else f"{prefix}_{team}"
+        draw_flag(rgb).save(OUT / "item" / f"{flag_name}.png", optimize=True)
+        display = {
+            "thirdperson_righthand": {
+                "rotation": [0, -12, -18], "translation": [0, 2, 0],
+                "scale": [third_scale, third_scale, third_scale]
+            },
+            "thirdperson_lefthand": {
+                "rotation": [0, 12, 18], "translation": [0, 2, 0],
+                "scale": [third_scale, third_scale, third_scale]
+            },
+            "firstperson_righthand": {
+                "rotation": [0, -90, 25], "translation": [1, 3, 1],
+                "scale": [first_scale, first_scale, first_scale]
+            },
+            "firstperson_lefthand": {
+                "rotation": [0, 90, -25], "translation": [1, 3, 1],
+                "scale": [first_scale, first_scale, first_scale]
+            }
+        }
+        (model_item_dir / f"{flag_name}.json").write_text(json.dumps({
+            "parent": "minecraft:item/generated",
+            "textures": {"layer0": f"ultrasmod:item/{flag_name}"},
+            "display": display
+        }, indent=2) + "\\n", encoding="utf-8")
+        (item_definition_dir / f"{flag_name}.json").write_text(json.dumps({
+            "model": {"type": "minecraft:model", "model": f"ultrasmod:item/{flag_name}"}
+        }, indent=2) + "\\n", encoding="utf-8")
+
+
+write_flag_family("supporter_medium_flag", draw_medium_flag, 2.15, 1.55)
+write_flag_family("supporter_mini_flag", draw_mini_flag, 1.15, 0.90)
+
+
 for name, colour in teams.items():
     # The held item visibly depicts a clothed armor stand, not a spawn egg.
     im = icon()
@@ -438,6 +512,26 @@ prop_labels = {
         "item.ultrasmod.supporter_flag_controller":"Flag Lift Controller"
     }
 }
+flag_colour_labels = {
+    "ko_kr": {
+        "green": "초록", "blue": "파랑", "red": "빨강", "yellow": "노랑",
+        "black": "검정", "white": "흰색", "purple": "보라", "orange": "주황"
+    },
+    "en_us": {
+        "green": "Green", "blue": "Blue", "red": "Red", "yellow": "Yellow",
+        "black": "Black", "white": "White", "purple": "Purple", "orange": "Orange"
+    }
+}
+for locale in ("ko_kr", "en_us"):
+    for team, colour_label in flag_colour_labels[locale].items():
+        suffix = "" if team == "green" else f"_{team}"
+        if locale == "ko_kr":
+            prop_labels[locale][f"item.ultrasmod.supporter_medium_flag{suffix}"] = f"중형기 ({colour_label})"
+            prop_labels[locale][f"item.ultrasmod.supporter_mini_flag{suffix}"] = f"소형기 ({colour_label})"
+        else:
+            prop_labels[locale][f"item.ultrasmod.supporter_medium_flag{suffix}"] = f"Medium Supporter Flag ({colour_label})"
+            prop_labels[locale][f"item.ultrasmod.supporter_mini_flag{suffix}"] = f"Mini Supporter Flag ({colour_label})"
+
 for locale in ("ko_kr", "en_us"):
     path=OUT.parent/"lang"/f"{locale}.json"
     data=json.loads(path.read_text(encoding="utf-8"))
