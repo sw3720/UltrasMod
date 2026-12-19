@@ -130,7 +130,7 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
         matrices.pop();
 
         VertexConsumer cloth = vertexConsumers.getBuffer(RenderLayer.getEntityCutoutNoCull(clothTexture));
-        simulation.render(cloth, matrices, light, overlay);
+        simulation.render(cloth, matrices, light, overlay, motionPhase, moving);
 
         matrices.pop(); // planted-base swing
         matrices.pop(); // facing direction
@@ -179,6 +179,17 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
                             float u, float v, float nx, float ny, float nz,
                             int light, int overlay) {
         consumer.vertex(matrices.peek(), p[0], p[1], p[2])
+                .color(255, 255, 255, 255)
+                .texture(u, v)
+                .overlay(overlay == 0 ? OverlayTexture.DEFAULT_UV : overlay)
+                .light(light)
+                .normal(matrices.peek(), nx, ny, nz);
+    }
+
+    private static void put(VertexConsumer consumer, MatrixStack matrices, float[] p,
+                            float u, float v, float nx, float ny, float nz,
+                            int light, int overlay, float verticalOffset) {
+        consumer.vertex(matrices.peek(), p[0], p[1] + verticalOffset, p[2])
                 .color(255, 255, 255, 255)
                 .texture(u, v)
                 .overlay(overlay == 0 ? OverlayTexture.DEFAULT_UV : overlay)
@@ -477,7 +488,30 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
             }
         }
 
-        private void render(VertexConsumer consumer, MatrixStack matrices, int light, int overlay) {
+        /**
+         * A deterministic render-only height guide. The simulation still supplies the cloth
+         * shape, but this prevents gravity/link constraints from stopping the free edge
+         * just short of the pole-top sweep. A delayed smooth pulse creates a natural rise
+         * and fall, with almost no movement at the pinned edge.
+         */
+        private float forcedRenderLift(float[] point, float u, float v,
+                                       double motionPhase, boolean moving) {
+            if (!moving || u <= 0.0f) return 0.0f;
+
+            float edgeWeight = (float) Math.pow(u, 1.18);
+            double delayedPhase = motionPhase - 0.38 - u * 0.24
+                    + (v - 0.5) * 0.08 + windSeed * 0.006;
+            float crest = (float) Math.pow(Math.abs(Math.sin(delayedPhase)), 1.65);
+            float guidedRise = (0.12f + 3.55f * crest) * edgeWeight;
+            float baseY = CLOTH_BOTTOM + FLAG_HEIGHT * (1.0f - v);
+            float simulatedRise = point[1] - baseY;
+
+            // Only add the missing height: the renderer never pulls a simulated crest down.
+            return Math.max(0.0f, guidedRise - simulatedRise);
+        }
+
+        private void render(VertexConsumer consumer, MatrixStack matrices, int light, int overlay,
+                             double motionPhase, boolean moving) {
             for (int x = 0; x < CLOTH_SEGMENTS; x++) {
                 float u0 = x / (float) CLOTH_SEGMENTS;
                 float u1 = (x + 1) / (float) CLOTH_SEGMENTS;
@@ -510,10 +544,17 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
                         nz = 1.0f;
                     }
 
-                    put(consumer, matrices, bottomLeft, u0, v1, nx, ny, nz, light, overlay);
-                    put(consumer, matrices, bottomRight, u1, v1, nx, ny, nz, light, overlay);
-                    put(consumer, matrices, topRight, u1, v0, nx, ny, nz, light, overlay);
-                    put(consumer, matrices, topLeft, u0, v0, nx, ny, nz, light, overlay);
+                    // Render-stage lift guide: deliberately raises the free edge even when
+                    // the in-game cloth solver cannot generate enough upward travel.
+                    // The pinned edge stays fixed; the correction eases in toward the loose edge.
+                    float liftBL = forcedRenderLift(bottomLeft, u0, v1, motionPhase, moving);
+                    float liftBR = forcedRenderLift(bottomRight, u1, v1, motionPhase, moving);
+                    float liftTR = forcedRenderLift(topRight, u1, v0, motionPhase, moving);
+                    float liftTL = forcedRenderLift(topLeft, u0, v0, motionPhase, moving);
+                    put(consumer, matrices, bottomLeft, u0, v1, nx, ny, nz, light, overlay, liftBL);
+                    put(consumer, matrices, bottomRight, u1, v1, nx, ny, nz, light, overlay, liftBR);
+                    put(consumer, matrices, topRight, u1, v0, nx, ny, nz, light, overlay, liftTR);
+                    put(consumer, matrices, topLeft, u0, v0, nx, ny, nz, light, overlay, liftTL);
                 }
             }
         }
