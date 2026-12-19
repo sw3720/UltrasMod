@@ -11,6 +11,9 @@ import kr.ultrasmod.item.UltrasFanStandItem;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.event.player.UseEntityCallback;
+import net.minecraft.component.DataComponentTypes;
+import net.minecraft.component.type.DyedColorComponent;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.decoration.ArmorStandEntity;
@@ -55,6 +58,8 @@ public class UltrasMod implements ModInitializer {
     private static final int CHEER_CLAP_4 = 5;
     private static final int CHEER_HANDS = 6;
     private static final int CHEER_MIXED = 7;
+    private static final int CHEER_MEDIUM_FLAG = 8;
+    public static final int CHEER_SPIN_FLAG = 9;
 
     private static final class CheerState {
         private final ArmorStandEntity stand;
@@ -128,6 +133,26 @@ public class UltrasMod implements ModInitializer {
     public static final Item SUPPORTER_HAND_FLAG_WHITE = registerItem("supporter_hand_flag_white");
     public static final Item SUPPORTER_HAND_FLAG_PURPLE = registerItem("supporter_hand_flag_purple");
     public static final Item SUPPORTER_HAND_FLAG_ORANGE = registerItem("supporter_hand_flag_orange");
+
+    // Medium and mini flag tools equip the matching colour on the clicked supporter.
+    public static final Item SUPPORTER_MEDIUM_FLAG = registerItem("supporter_medium_flag");
+    public static final Item SUPPORTER_MEDIUM_FLAG_BLUE = registerItem("supporter_medium_flag_blue");
+    public static final Item SUPPORTER_MEDIUM_FLAG_RED = registerItem("supporter_medium_flag_red");
+    public static final Item SUPPORTER_MEDIUM_FLAG_YELLOW = registerItem("supporter_medium_flag_yellow");
+    public static final Item SUPPORTER_MEDIUM_FLAG_BLACK = registerItem("supporter_medium_flag_black");
+    public static final Item SUPPORTER_MEDIUM_FLAG_WHITE = registerItem("supporter_medium_flag_white");
+    public static final Item SUPPORTER_MEDIUM_FLAG_PURPLE = registerItem("supporter_medium_flag_purple");
+    public static final Item SUPPORTER_MEDIUM_FLAG_ORANGE = registerItem("supporter_medium_flag_orange");
+
+    public static final Item SUPPORTER_MINI_FLAG = registerItem("supporter_mini_flag");
+    public static final Item SUPPORTER_MINI_FLAG_BLUE = registerItem("supporter_mini_flag_blue");
+    public static final Item SUPPORTER_MINI_FLAG_RED = registerItem("supporter_mini_flag_red");
+    public static final Item SUPPORTER_MINI_FLAG_YELLOW = registerItem("supporter_mini_flag_yellow");
+    public static final Item SUPPORTER_MINI_FLAG_BLACK = registerItem("supporter_mini_flag_black");
+    public static final Item SUPPORTER_MINI_FLAG_WHITE = registerItem("supporter_mini_flag_white");
+    public static final Item SUPPORTER_MINI_FLAG_PURPLE = registerItem("supporter_mini_flag_purple");
+    public static final Item SUPPORTER_MINI_FLAG_ORANGE = registerItem("supporter_mini_flag_orange");
+
     public static final Item MEGAPHONE = registerItem("megaphone",
             new SupporterMegaphoneItem(MEGAPHONE_SOUND, itemSettings("megaphone").maxCount(1)));
     public static final Item SUPPORTER_DRUM = registerItem("supporter_drum",
@@ -156,6 +181,8 @@ public class UltrasMod implements ModInitializer {
 
                         // 응원 도구
                         entries.add(SUPPORTER_SCARF);
+                        entries.add(SUPPORTER_MEDIUM_FLAG);
+                        entries.add(SUPPORTER_MINI_FLAG);
                         entries.add(MEGAPHONE);
                         entries.add(SUPPORTER_DRUM);
                         entries.add(CLAPPER);
@@ -216,15 +243,88 @@ public class UltrasMod implements ModInitializer {
                 teamColor, trimColor, itemSettings(name).maxCount(16)));
     }
 
+    private static String supporterClothingColor(ArmorStandEntity stand) {
+        ItemStack chest = stand.getEquippedStack(EquipmentSlot.CHEST);
+        DyedColorComponent dyed = chest.get(DataComponentTypes.DYED_COLOR);
+        if (dyed != null) {
+            int colour = dyed.rgb();
+            String[] names = {"green", "blue", "red", "yellow", "black", "white", "purple", "orange"};
+            int[] colours = {0x168A45, 0x1769AA, 0xC62828, 0xF4C430,
+                    0x202020, 0xEEEEEE, 0x7B3FA1, 0xE87519};
+            String closest = "green";
+            long bestDistance = Long.MAX_VALUE;
+            for (int i = 0; i < colours.length; i++) {
+                int candidate = colours[i];
+                int dr = ((colour >> 16) & 255) - ((candidate >> 16) & 255);
+                int dg = ((colour >> 8) & 255) - ((candidate >> 8) & 255);
+                int db = (colour & 255) - (candidate & 255);
+                long distance = (long) dr * dr + (long) dg * dg + (long) db * db;
+                if (distance < bestDistance) {
+                    bestDistance = distance;
+                    closest = names[i];
+                }
+            }
+            return closest;
+        }
+
+        // Team tags are the fallback for supporters whose chest armour has no dye component.
+        for (String team : new String[]{"blue", "red", "yellow", "black", "white", "purple", "orange"}) {
+            if (stand.getCommandTags().contains("ultrasmod_team_" + team)) return team;
+        }
+        return "green";
+    }
+
     public static Item handFlagForSupporter(ArmorStandEntity stand) {
-        if (stand.getCommandTags().contains("ultrasmod_team_blue")) return SUPPORTER_HAND_FLAG_BLUE;
-        if (stand.getCommandTags().contains("ultrasmod_team_red")) return SUPPORTER_HAND_FLAG_RED;
-        if (stand.getCommandTags().contains("ultrasmod_team_yellow")) return SUPPORTER_HAND_FLAG_YELLOW;
-        if (stand.getCommandTags().contains("ultrasmod_team_black")) return SUPPORTER_HAND_FLAG_BLACK;
-        if (stand.getCommandTags().contains("ultrasmod_team_white")) return SUPPORTER_HAND_FLAG_WHITE;
-        if (stand.getCommandTags().contains("ultrasmod_team_purple")) return SUPPORTER_HAND_FLAG_PURPLE;
-        if (stand.getCommandTags().contains("ultrasmod_team_orange")) return SUPPORTER_HAND_FLAG_ORANGE;
-        return SUPPORTER_HAND_FLAG;
+        return switch (supporterClothingColor(stand)) {
+            case "blue" -> SUPPORTER_HAND_FLAG_BLUE;
+            case "red" -> SUPPORTER_HAND_FLAG_RED;
+            case "yellow" -> SUPPORTER_HAND_FLAG_YELLOW;
+            case "black" -> SUPPORTER_HAND_FLAG_BLACK;
+            case "white" -> SUPPORTER_HAND_FLAG_WHITE;
+            case "purple" -> SUPPORTER_HAND_FLAG_PURPLE;
+            case "orange" -> SUPPORTER_HAND_FLAG_ORANGE;
+            default -> SUPPORTER_HAND_FLAG;
+        };
+    }
+
+    public static Item mediumFlagForSupporter(ArmorStandEntity stand) {
+        return switch (supporterClothingColor(stand)) {
+            case "blue" -> SUPPORTER_MEDIUM_FLAG_BLUE;
+            case "red" -> SUPPORTER_MEDIUM_FLAG_RED;
+            case "yellow" -> SUPPORTER_MEDIUM_FLAG_YELLOW;
+            case "black" -> SUPPORTER_MEDIUM_FLAG_BLACK;
+            case "white" -> SUPPORTER_MEDIUM_FLAG_WHITE;
+            case "purple" -> SUPPORTER_MEDIUM_FLAG_PURPLE;
+            case "orange" -> SUPPORTER_MEDIUM_FLAG_ORANGE;
+            default -> SUPPORTER_MEDIUM_FLAG;
+        };
+    }
+
+    public static Item miniFlagForSupporter(ArmorStandEntity stand) {
+        return switch (supporterClothingColor(stand)) {
+            case "blue" -> SUPPORTER_MINI_FLAG_BLUE;
+            case "red" -> SUPPORTER_MINI_FLAG_RED;
+            case "yellow" -> SUPPORTER_MINI_FLAG_YELLOW;
+            case "black" -> SUPPORTER_MINI_FLAG_BLACK;
+            case "white" -> SUPPORTER_MINI_FLAG_WHITE;
+            case "purple" -> SUPPORTER_MINI_FLAG_PURPLE;
+            case "orange" -> SUPPORTER_MINI_FLAG_ORANGE;
+            default -> SUPPORTER_MINI_FLAG;
+        };
+    }
+
+    private static boolean isMediumFlagTool(ItemStack stack) {
+        return stack.isOf(SUPPORTER_MEDIUM_FLAG) || stack.isOf(SUPPORTER_MEDIUM_FLAG_BLUE)
+                || stack.isOf(SUPPORTER_MEDIUM_FLAG_RED) || stack.isOf(SUPPORTER_MEDIUM_FLAG_YELLOW)
+                || stack.isOf(SUPPORTER_MEDIUM_FLAG_BLACK) || stack.isOf(SUPPORTER_MEDIUM_FLAG_WHITE)
+                || stack.isOf(SUPPORTER_MEDIUM_FLAG_PURPLE) || stack.isOf(SUPPORTER_MEDIUM_FLAG_ORANGE);
+    }
+
+    private static boolean isMiniFlagTool(ItemStack stack) {
+        return stack.isOf(SUPPORTER_MINI_FLAG) || stack.isOf(SUPPORTER_MINI_FLAG_BLUE)
+                || stack.isOf(SUPPORTER_MINI_FLAG_RED) || stack.isOf(SUPPORTER_MINI_FLAG_YELLOW)
+                || stack.isOf(SUPPORTER_MINI_FLAG_BLACK) || stack.isOf(SUPPORTER_MINI_FLAG_WHITE)
+                || stack.isOf(SUPPORTER_MINI_FLAG_PURPLE) || stack.isOf(SUPPORTER_MINI_FLAG_ORANGE);
     }
 
     /**
@@ -257,6 +357,8 @@ public class UltrasMod implements ModInitializer {
         stand.removeCommandTag("ultrasmod_clap3");
         stand.removeCommandTag("ultrasmod_clap4");
         stand.removeCommandTag("ultrasmod_mixed");
+        stand.removeCommandTag("ultrasmod_medium_flag");
+        stand.removeCommandTag("ultrasmod_spin_flag");
         stand.addCommandTag("ultrasmod_cheering");
 
         switch (mode) {
@@ -268,6 +370,8 @@ public class UltrasMod implements ModInitializer {
             case CHEER_CLAP_3 -> stand.addCommandTag("ultrasmod_clap3");
             case CHEER_CLAP_4 -> stand.addCommandTag("ultrasmod_clap4");
             case CHEER_MIXED -> stand.addCommandTag("ultrasmod_mixed");
+            case CHEER_MEDIUM_FLAG -> stand.addCommandTag("ultrasmod_medium_flag");
+            case CHEER_SPIN_FLAG -> stand.addCommandTag("ultrasmod_spin_flag");
             default -> throw new IllegalArgumentException("Unknown cheer mode " + mode);
         }
 
@@ -284,6 +388,11 @@ public class UltrasMod implements ModInitializer {
         }
         if (!stand.getEquippedStack(EquipmentSlot.OFFHAND).isEmpty()) {
             stand.equipStack(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
+        }
+        if (mode == CHEER_MEDIUM_FLAG) {
+            stand.equipStack(EquipmentSlot.MAINHAND, new ItemStack(mediumFlagForSupporter(stand)));
+        } else if (mode == CHEER_SPIN_FLAG) {
+            stand.equipStack(EquipmentSlot.MAINHAND, new ItemStack(miniFlagForSupporter(stand)));
         }
 
         if (mode == CHEER_MIXED && state.mixedRole < 5) {
@@ -348,6 +457,8 @@ public class UltrasMod implements ModInitializer {
                     applyClapPose(state, stand, time, 4);
                 }
                 case CHEER_HANDS -> applyRightArmPose(state, stand, handWave);
+                case CHEER_MEDIUM_FLAG -> applyMediumFlagPose(state, stand, time);
+                case CHEER_SPIN_FLAG -> applyMiniFlagSpinPose(state, stand, time);
                 case CHEER_MIXED -> {
                     switch (state.mixedRole) {
                         case 0, 1, 2, 3, 4 -> {
@@ -412,6 +523,29 @@ public class UltrasMod implements ModInitializer {
                 -8.0f, -yaw, roll);
     }
 
+    /** Broad, slightly delayed arm strokes for a medium-sized supporter flag. */
+    private static void applyMediumFlagPose(CheerState state, ArmorStandEntity stand, long time) {
+        setStandY(state, stand, state.baseY);
+        double offset = state.jumpPhaseOffset * (Math.PI * 2.0 / JUMP_CYCLE_TICKS);
+        float wave = (float) Math.sin(time * 0.43 + offset);
+        setArmPose(state, stand,
+                -10.0f, 0.0f, -10.0f,
+                -20.0f + wave * 15.0f, wave * 24.0f, 126.0f + wave * 24.0f);
+    }
+
+    /** Small flags rotate continuously, with a slight circular shoulder motion. */
+    private static void applyMiniFlagSpinPose(CheerState state, ArmorStandEntity stand, long time) {
+        setStandY(state, stand, state.baseY);
+        double offset = state.jumpPhaseOffset * (Math.PI * 2.0 / JUMP_CYCLE_TICKS);
+        float spin = (float) ((time * 18.0 + Math.toDegrees(offset)) % 360.0);
+        float circle = (float) Math.sin(time * 0.34 + offset);
+        float pitch = -38.0f + circle * 9.0f;
+        float yaw = (float) Math.sin(Math.toRadians(spin)) * 22.0f;
+        setArmPose(state, stand,
+                -10.0f, 0.0f, -10.0f,
+                pitch, yaw, 105.0f + spin);
+    }
+
     /** Synchronized terrace-style bounce with no added idle pause. */
     private static void applySyncJumpPose(CheerState state, ArmorStandEntity stand, long time) {
         long phase = Math.floorMod(time, 8L);
@@ -474,6 +608,28 @@ public class UltrasMod implements ModInitializer {
 
     @Override
     public void onInitialize() {
+        // Right-clicking a supporter stand equips a flag matched to the actual dyed shirt.
+        UseEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
+            if (!(entity instanceof ArmorStandEntity stand)
+                    || !stand.getCommandTags().contains("ultrasmod_supporter")) {
+                return ActionResult.PASS;
+            }
+            ItemStack held = player.getStackInHand(hand);
+            boolean mediumFlag = isMediumFlagTool(held);
+            boolean miniFlag = isMiniFlagTool(held);
+            if (!mediumFlag && !miniFlag) return ActionResult.PASS;
+            if (world.isClient) return ActionResult.SUCCESS;
+            if (!(world instanceof ServerWorld serverWorld)) return ActionResult.PASS;
+
+            setCheeringMode(serverWorld, stand,
+                    mediumFlag ? CHEER_MEDIUM_FLAG : CHEER_SPIN_FLAG);
+            if (!player.getAbilities().creativeMode) held.decrement(1);
+            player.sendMessage(Text.literal(
+                    mediumFlag ? "중형기를 들고 흔들기 시작했습니다." : "소형기를 돌리기 시작했습니다."
+            ), true);
+            return ActionResult.CONSUME;
+        });
+
         // Only actively cheering stands are updated. Idle stands are never scanned.
         ServerTickEvents.END_WORLD_TICK.register(world -> {
             tickActiveSupporters(world);
