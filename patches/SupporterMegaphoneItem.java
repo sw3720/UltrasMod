@@ -32,9 +32,10 @@ public class SupporterMegaphoneItem extends Item {
     private static final int CLAP_4 = 5;
     private static final int HANDS = 6;
     private static final int MIXED = 7;
+    private static final int SPIN_FLAGS = 8;
     private static final String[] MODE_NAMES = {
             "엇박 점핑", "정박 점핑", "높은 정박 점핑", "2박 박수",
-            "3박 박수", "4박 박수", "오른팔 응원", "혼합 응원"
+            "3박 박수", "4박 박수", "오른팔 응원", "혼합 응원", "소형기 돌리기"
     };
 
     private final SoundEvent sound;
@@ -68,7 +69,8 @@ public class SupporterMegaphoneItem extends Item {
         int nextMode = currentMode < 0 ? JUMP : (currentMode + 1) % MODE_NAMES.length;
         if (!(world instanceof ServerWorld serverWorld)) return ActionResult.PASS;
         for (ArmorStandEntity stand : visible) {
-            UltrasMod.setCheeringMode(serverWorld, stand, nextMode);
+            UltrasMod.setCheeringMode(serverWorld, stand,
+                    nextMode == SPIN_FLAGS ? UltrasMod.CHEER_SPIN_FLAG : nextMode);
         }
 
         user.sendMessage(Text.literal(
@@ -82,6 +84,7 @@ public class SupporterMegaphoneItem extends Item {
     }
 
     private static int getMode(ArmorStandEntity stand) {
+        if (stand.getCommandTags().contains("ultrasmod_spin_flag")) return SPIN_FLAGS;
         if (stand.getCommandTags().contains("ultrasmod_jump")) return JUMP;
         if (stand.getCommandTags().contains("ultrasmod_clap")) return CLAP_2;
         if (stand.getCommandTags().contains("ultrasmod_hands")) return HANDS;
