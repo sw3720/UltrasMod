@@ -2,7 +2,7 @@
 """Generate original deterministic supporter textures and sound effects."""
 from pathlib import Path
 import json, math, random, shutil, struct, subprocess, sys, wave
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageEnhance
 
 OUT = Path(sys.argv[1])
 CLOTH_FRAME_COUNT = 16
@@ -319,10 +319,46 @@ def draw_mini_flag(rgb):
     return im
 
 
+def write_fluttering_flag_texture(flag_name, base_image, amplitude):
+    """Write an animated item texture with a travelling ripple across the cloth."""
+    frame_count = 16
+    frame_width = base_image.width
+    frame_height = base_image.height
+    sheet = Image.new("RGBA", (frame_width, frame_height * frame_count), (0, 0, 0, 0))
+
+    # The pole and the cloth's attachment edge stay fixed.
+    attachment_x = 12
+    for frame in range(frame_count):
+        phase = 2.0 * math.pi * frame / frame_count
+        canvas = Image.new("RGBA", (frame_width, frame_height), (0, 0, 0, 0))
+        canvas.paste(base_image.crop((0, 0, attachment_x, frame_height)), (0, 0))
+
+        # The wave travels from the pole toward the free edge with increasing amplitude.
+        for x in range(attachment_x, frame_width):
+            u = (x - attachment_x) / max(1, frame_width - attachment_x - 1)
+            travelling_phase = phase - u * 2.0 * math.pi * 1.35
+            vertical_offset = round(math.sin(travelling_phase) * amplitude * (u ** 1.15))
+            shade = 1.0 + 0.20 * math.sin(travelling_phase + 0.85) * u
+            column = base_image.crop((x, 0, x + 1, frame_height))
+            column = ImageEnhance.Brightness(column).enhance(max(0.72, min(1.24, shade)))
+            canvas.paste(column, (x, vertical_offset), column)
+
+        sheet.paste(canvas, (0, frame * frame_height))
+
+    (OUT / "item" / f"{flag_name}.png").write_bytes(b"")
+    sheet.save(OUT / "item" / f"{flag_name}.png", optimize=True)
+    metadata = {"animation": {"frametime": 2, "interpolate": True}}
+    (OUT / "item" / f"{flag_name}.png.mcmeta").write_text(
+        json.dumps(metadata, indent=2) + chr(10), encoding="utf-8"
+    )
+
+
 def write_flag_family(prefix, draw_flag, third_scale, first_scale):
     for team, rgb in teams.items():
         flag_name = prefix if team == "green" else f"{prefix}_{team}"
-        draw_flag(rgb).save(OUT / "item" / f"{flag_name}.png", optimize=True)
+        base_flag = draw_flag(rgb)
+        amplitude = 3.0 if "mini" in prefix else 4.4
+        write_fluttering_flag_texture(flag_name, base_flag, amplitude)
         display = {
             "thirdperson_righthand": {
                 "rotation": [0, -12, -18], "translation": [0, 2, 0],
