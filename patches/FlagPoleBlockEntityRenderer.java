@@ -33,8 +33,8 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
     private static final float POLE_HEIGHT = 8.0f;
     private static final float PIVOT_X = 0.41f;
     private static final float PIVOT_Z = 0.50f;
-    private static final int CLOTH_SEGMENTS = 32;
-    private static final int CLOTH_SOLVER_ITERATIONS = 7;
+    private static final int CLOTH_SEGMENTS = 16;
+    private static final int CLOTH_SOLVER_ITERATIONS = 4;
     private static final Map<Long, ClothSimulation> CLOTH_SIMULATIONS = new HashMap<>();
     private static Object simulationWorld;
 
@@ -314,19 +314,15 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
             double elapsed = Math.min(0.05, Math.max(0.0, time - lastTime));
             if (elapsed <= 1.0E-6) return;
 
-            int steps = Math.max(1, Math.min(3, (int) Math.ceil(elapsed / (1.0 / 60.0))));
-            float dt = (float) (elapsed / steps);
-            for (int step = 0; step < steps; step++) {
-                float alpha = (step + 1.0f) / steps;
-                float stepRoll = lastRoll + (rollDegrees - lastRoll) * alpha;
-                double stepTime = lastTime + elapsed * alpha;
-                double stepPhase = lastMotionPhase + (motionPhase - lastMotionPhase) * alpha;
-                float stepClothBottom = lastClothBottom + (clothBottom - lastClothBottom) * alpha;
-                float stepInertiaLift = lastInertiaLift + (inertiaLift - lastInertiaLift) * alpha;
-                movePinnedEdge(stepRoll, stepClothBottom);
-                integrate(dt, stepTime, stepRoll, stepPhase, moving, stepClothBottom, stepInertiaLift);
-                solveLinks();
-            }
+            // Cloth physics is intentionally capped at 30 updates per second.
+            // Rendering still interpolates the pole every frame; only the expensive
+            // vertex simulation is throttled. A single step also avoids catch-up spikes
+            // when the client is already under load.
+            if (elapsed < (1.0 / 30.0)) return;
+            float dt = (float) elapsed;
+            movePinnedEdge(rollDegrees, clothBottom);
+            integrate(dt, time, rollDegrees, motionPhase, moving, clothBottom, inertiaLift);
+            solveLinks();
             lastTime = time;
             lastRoll = rollDegrees;
             lastMotionPhase = motionPhase;
