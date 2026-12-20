@@ -321,7 +321,7 @@ def draw_mini_flag(rgb):
 
 def write_fluttering_flag_texture(flag_name, base_image, amplitude):
     """Write an animated item texture with a travelling ripple across the cloth."""
-    frame_count = 16
+    frame_count = 8
     frame_width = base_image.width
     frame_height = base_image.height
     sheet = Image.new("RGBA", (frame_width, frame_height * frame_count), (0, 0, 0, 0))
@@ -347,7 +347,9 @@ def write_fluttering_flag_texture(flag_name, base_image, amplitude):
 
     (OUT / "item" / f"{flag_name}.png").write_bytes(b"")
     sheet.save(OUT / "item" / f"{flag_name}.png", optimize=True)
-    metadata = {"animation": {"frametime": 2, "interpolate": True}}
+    # 8 frames at 4 ticks each preserve the original 1.6-second loop.
+    # Disable interpolation to avoid continuous atlas texture uploads.
+    metadata = {"animation": {"frametime": 4}}
     (OUT / "item" / f"{flag_name}.png.mcmeta").write_text(
         json.dumps(metadata, indent=2) + chr(10), encoding="utf-8"
     )
