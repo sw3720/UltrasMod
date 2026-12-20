@@ -703,7 +703,7 @@ def write_2m_preset_flags():
 
         # A distinct small installed pennant: solid team colour with a forked tail.
         # It deliberately has no large-flag crest, slogan, or scaled-down artwork.
-        cloth = Image.new("RGBA", (144, 96), base)
+        cloth = Image.new("RGBA", (144, 96), (0, 0, 0, 0))
         draw = ImageDraw.Draw(cloth)
         draw.polygon([(2, 2), (141, 2), (113, 48), (141, 93), (2, 93)],
                      fill=base)
