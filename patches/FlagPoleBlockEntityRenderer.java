@@ -164,8 +164,9 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
         matrices.translate(-PIVOT_X, 0.0, -PIVOT_Z);
 
         VertexConsumer pole = vertexConsumers.getBuffer(RenderLayer.getEntityCutoutNoCull(POLE_TEXTURE));
+        // The preset flag is 2m tall overall.
         renderBox(pole, matrices, 0.32f, 0.0f, 0.41f,
-                0.50f, 4.2f, 0.59f, light, overlay);
+                0.50f, 2.0f, 0.59f, light, overlay);
 
         String color = block.getPresetColor() == null ? "green" : block.getPresetColor();
         Identifier clothTexture = Identifier.of(UltrasMod.MOD_ID,
@@ -191,8 +192,8 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
                 double wave = phase * 1.55 - u * 4.2 + v * 0.30;
                 float flutter = moving ? (float) Math.sin(wave) * 0.10f * edge : 0.0f;
                 float lift = moving ? (float) Math.cos(wave + 0.7) * 0.035f * edge : 0.0f;
-                grid[x][y][0] = 0.50f + u * 2.0f + flutter * 0.25f;
-                grid[x][y][1] = 1.80f + (1.0f - v) * 2.0f + lift;
+                grid[x][y][0] = 0.50f + u * 1.2f + flutter * 0.25f;
+                grid[x][y][1] = 0.95f + (1.0f - v) * 0.80f + lift;
                 grid[x][y][2] = 0.50f + flutter;
             }
         }

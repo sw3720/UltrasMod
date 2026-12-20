@@ -701,16 +701,16 @@ def write_2m_preset_flags():
         name = f"supporter_flag_2m_{team}"
         base = tuple(rgb) + (255,)
 
-        cloth = Image.new("RGBA", (128, 128), base)
+        cloth = Image.new("RGBA", (144, 96), base)
         draw = ImageDraw.Draw(cloth)
-        draw.rectangle((2, 2, 125, 125), outline=dark, width=5)
-        draw.line((7, 8, 120, 13), fill=(255, 255, 255, 65), width=3)
-        draw.line((7, 119, 120, 114), fill=(0, 0, 0, 45), width=3)
-        draw.rectangle((4, 52, 123, 76), fill=pale)
-        shield = [(48, 43), (80, 43), (78, 72), (64, 91), (50, 72)]
+        draw.rectangle((2, 2, 141, 93), outline=dark, width=5)
+        draw.line((7, 8, 136, 12), fill=(255, 255, 255, 65), width=3)
+        draw.line((7, 87, 136, 83), fill=(0, 0, 0, 45), width=3)
+        draw.rectangle((4, 38, 139, 58), fill=pale)
+        shield = [(57, 27), (87, 27), (85, 53), (72, 73), (59, 53)]
         draw.polygon(shield, fill=dark, outline=pale, width=3)
-        draw.ellipse((58, 54, 70, 66), fill=pale)
-        draw.line((64, 63, 64, 79), fill=pale, width=3)
+        draw.ellipse((66, 38, 78, 50), fill=pale)
+        draw.line((72, 48, 72, 64), fill=pale, width=3)
         cloth.save(OUT / "block" / f"{name}.png", optimize=True)
 
         # Clear inventory icon showing the preset color and a short planted pole.
@@ -718,10 +718,10 @@ def write_2m_preset_flags():
         icon_draw = ImageDraw.Draw(icon_image)
         icon_draw.line((8, 4, 8, 62), fill=dark, width=5)
         icon_draw.line((8, 5, 8, 61), fill=(151, 112, 74, 255), width=2)
-        icon_draw.polygon([(11, 7), (59, 9), (57, 48), (11, 46)],
+        icon_draw.polygon([(11, 9), (59, 11), (57, 42), (11, 40)],
                           fill=base, outline=dark)
-        icon_draw.line((13, 26, 57, 27), fill=pale, width=4)
-        icon_draw.polygon([(29, 18), (40, 18), (39, 29), (34, 35), (29, 29)],
+        icon_draw.line((13, 25, 57, 26), fill=pale, width=3)
+        icon_draw.polygon([(29, 18), (40, 18), (39, 28), (34, 33), (29, 28)],
                           fill=dark, outline=pale)
         icon_draw.ellipse((32, 21, 36, 25), fill=pale)
         icon_image.save(OUT / "item" / f"{name}.png", optimize=True)
