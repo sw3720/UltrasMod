@@ -29,10 +29,31 @@ public class SupporterFlagBlock extends Block implements BlockEntityProvider {
         STARTED, STOPPED, INVALID
     }
 
+    private final boolean installedFlag;
+    private final String presetColor;
+
     public SupporterFlagBlock(Settings settings) {
+        this(settings, true, null);
+    }
+
+    public SupporterFlagBlock(Settings settings, boolean installedFlag, String presetColor) {
         super(settings);
+        this.installedFlag = installedFlag;
+        this.presetColor = presetColor;
         setDefaultState(getStateManager().getDefaultState()
                 .with(FACING, Direction.NORTH).with(PART, 0).with(DESIGN, 0));
+    }
+
+    public boolean isInstalledFlag() {
+        return installedFlag;
+    }
+
+    public boolean isCompactPresetFlag() {
+        return presetColor != null;
+    }
+
+    public String getPresetColor() {
+        return presetColor;
     }
 
     @Override
@@ -52,7 +73,7 @@ public class SupporterFlagBlock extends Block implements BlockEntityProvider {
 
     @Override
     public VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        if (this == UltrasMod.SUPPORTER_FLAG_BLOCK) {
+        if (installedFlag) {
             // The invisible anchor selects the lower section of the tall flagpole.
             return VoxelShapes.cuboid(0.34, 0.0, 0.43, 0.48, 1.0, 0.57);
         }
@@ -73,8 +94,7 @@ public class SupporterFlagBlock extends Block implements BlockEntityProvider {
     /** Toggle the complete single-block flag assembly around its planted base. */
     public MotionToggleResult toggleMotion(World world, BlockPos clickedPos) {
         BlockState clicked = world.getBlockState(clickedPos);
-        if (!clicked.isOf(UltrasMod.SUPPORTER_FLAG_BLOCK)
-                || clicked.get(PART) != 0) {
+        if (!installedFlag || !clicked.isOf(this) || clicked.get(PART) != 0) {
             return MotionToggleResult.INVALID;
         }
         if (!(world.getBlockEntity(clickedPos) instanceof FlagPoleBlockEntity anchor)) {

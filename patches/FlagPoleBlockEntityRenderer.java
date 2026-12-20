@@ -48,8 +48,14 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
     public void render(FlagPoleBlockEntity entity, float tickDelta, MatrixStack matrices,
                        VertexConsumerProvider vertexConsumers, int light, int overlay) {
         var state = entity.getCachedState();
-        if (!state.isOf(UltrasMod.SUPPORTER_FLAG_BLOCK)
+        if (!(state.getBlock() instanceof SupporterFlagBlock flagBlock)
+                || !flagBlock.isInstalledFlag()
                 || state.get(SupporterFlagBlock.PART) != 0) {
+            return;
+        }
+
+        if (flagBlock.isCompactPresetFlag()) {
+            renderPreset2mFlag(entity, flagBlock, tickDelta, matrices, vertexConsumers, light, overlay);
             return;
         }
 
@@ -134,6 +140,92 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
 
         matrices.pop(); // planted-base swing
         matrices.pop(); // facing direction
+    }
+
+
+    /** Lightweight fixed-color 2m flag. Its small cloth ripples directly from the clock
+     * and never allocates or runs the large flag's Verlet cloth simulation. */
+    private static void renderPreset2mFlag(FlagPoleBlockEntity entity, SupporterFlagBlock block,
+                                          float tickDelta, MatrixStack matrices,
+                                          VertexConsumerProvider vertexConsumers,
+                                          int light, int overlay) {
+        Direction facing = entity.getCachedState().get(SupporterFlagBlock.FACING);
+        float yaw = switch (facing) {
+            case NORTH -> 180.0f;
+            case EAST -> 90.0f;
+            case SOUTH -> 0.0f;
+            case WEST -> 270.0f;
+            default -> 0.0f;
+        };
+
+        matrices.push();
+        matrices.translate(PIVOT_X, 0.0, PIVOT_Z);
+        matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(yaw));
+        matrices.translate(-PIVOT_X, 0.0, -PIVOT_Z);
+
+        VertexConsumer pole = vertexConsumers.getBuffer(RenderLayer.getEntityCutoutNoCull(POLE_TEXTURE));
+        renderBox(pole, matrices, 0.32f, 0.0f, 0.41f,
+                0.50f, 4.2f, 0.59f, light, overlay);
+
+        String color = block.getPresetColor() == null ? "green" : block.getPresetColor();
+        Identifier clothTexture = Identifier.of(UltrasMod.MOD_ID,
+                "textures/block/supporter_flag_2m_" + color + ".png");
+        VertexConsumer cloth = vertexConsumers.getBuffer(
+                RenderLayer.getEntityCutoutNoCull(clothTexture));
+        renderPreset2mCloth(cloth, matrices, light, overlay,
+                entity.getMotionPhase(tickDelta), entity.isSwinging());
+
+        matrices.pop();
+    }
+
+    private static void renderPreset2mCloth(VertexConsumer consumer, MatrixStack matrices,
+                                             int light, int overlay, double phase, boolean moving) {
+        final int segments = 8;
+        float[][][] grid = new float[segments + 1][segments + 1][3];
+
+        for (int x = 0; x <= segments; x++) {
+            float u = x / (float) segments;
+            float edge = u * u;
+            for (int y = 0; y <= segments; y++) {
+                float v = y / (float) segments;
+                double wave = phase * 1.55 - u * 4.2 + v * 0.30;
+                float flutter = moving ? (float) Math.sin(wave) * 0.10f * edge : 0.0f;
+                float lift = moving ? (float) Math.cos(wave + 0.7) * 0.035f * edge : 0.0f;
+                grid[x][y][0] = 0.50f + u * 2.0f + flutter * 0.25f;
+                grid[x][y][1] = 1.80f + (1.0f - v) * 2.0f + lift;
+                grid[x][y][2] = 0.50f + flutter;
+            }
+        }
+
+        for (int x = 0; x < segments; x++) {
+            float u0 = x / (float) segments;
+            float u1 = (x + 1) / (float) segments;
+            for (int y = 0; y < segments; y++) {
+                float v0 = y / (float) segments;
+                float v1 = (y + 1) / (float) segments;
+                float[] bl = grid[x][y + 1];
+                float[] br = grid[x + 1][y + 1];
+                float[] tr = grid[x + 1][y];
+                float[] tl = grid[x][y];
+
+                float e1x = br[0] - bl[0], e1y = br[1] - bl[1], e1z = br[2] - bl[2];
+                float e2x = tl[0] - bl[0], e2y = tl[1] - bl[1], e2z = tl[2] - bl[2];
+                float nx = e1y * e2z - e1z * e2y;
+                float ny = e1z * e2x - e1x * e2z;
+                float nz = e1x * e2y - e1y * e2x;
+                float length = (float) Math.sqrt(nx * nx + ny * ny + nz * nz);
+                if (length > 1.0E-6f) {
+                    nx /= length; ny /= length; nz /= length;
+                } else {
+                    nx = 0.0f; ny = 0.0f; nz = 1.0f;
+                }
+
+                put(consumer, matrices, bl, u0, v1, nx, ny, nz, light, overlay);
+                put(consumer, matrices, br, u1, v1, nx, ny, nz, light, overlay);
+                put(consumer, matrices, tr, u1, v0, nx, ny, nz, light, overlay);
+                put(consumer, matrices, tl, u0, v0, nx, ny, nz, light, overlay);
+            }
+        }
     }
 
     private static void renderBox(VertexConsumer consumer, MatrixStack matrices,

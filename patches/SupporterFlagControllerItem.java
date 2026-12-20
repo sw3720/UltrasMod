@@ -18,7 +18,8 @@ public class SupporterFlagControllerItem extends Item {
     @Override
     public ActionResult useOnBlock(ItemUsageContext context) {
         World world = context.getWorld();
-        if (!world.getBlockState(context.getBlockPos()).isOf(UltrasMod.SUPPORTER_FLAG_BLOCK)) {
+        if (!(world.getBlockState(context.getBlockPos()).getBlock() instanceof SupporterFlagBlock installed)
+                || !installed.isInstalledFlag()) {
             return ActionResult.PASS;
         }
         if (world.isClient) return ActionResult.SUCCESS;

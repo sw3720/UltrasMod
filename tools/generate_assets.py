@@ -572,6 +572,14 @@ for locale in ("ko_kr", "en_us"):
             prop_labels[locale][f"item.ultrasmod.supporter_mini_flag{suffix}"] = f"Mini Supporter Flag ({colour_label})"
 
 for locale in ("ko_kr", "en_us"):
+    for team, colour_label in flag_colour_labels[locale].items():
+        suffix = "" if team == "green" else f"_{team}"
+        if locale == "ko_kr":
+            prop_labels[locale][f"block.ultrasmod.supporter_flag_2m_{team}"] = f"2m 설치형 깃발 ({colour_label})"
+        else:
+            prop_labels[locale][f"block.ultrasmod.supporter_flag_2m_{team}"] = f"2m Installed Flag ({colour_label})"
+
+for locale in ("ko_kr", "en_us"):
     path=OUT.parent/"lang"/f"{locale}.json"
     data=json.loads(path.read_text(encoding="utf-8"))
     data.update(sound_labels[locale])
@@ -674,6 +682,85 @@ def write_canvas_models(block_name, texture_name, width, height):
 
 write_canvas_models("supporter_flag", "flag_cloth", 3, 3)
 write_canvas_models("supporter_banner", "banner_cloth", 12, 3)
+
+
+def write_2m_preset_flags():
+    """Create eight fixed-color, lightweight 2m installed flag assets."""
+    assets = OUT.parent
+    block_models = assets / "models" / "block"
+    item_models = assets / "models" / "item"
+    block_states = assets / "blockstates"
+    item_definitions = assets / "items"
+    for folder in (block_models, item_models, block_states, item_definitions):
+        folder.mkdir(parents=True, exist_ok=True)
+
+    rotations = {"north": 0, "east": 90, "south": 180, "west": 270}
+    pale = (246, 246, 232, 255)
+    dark = (17, 28, 20, 255)
+    for team, rgb in teams.items():
+        name = f"supporter_flag_2m_{team}"
+        base = tuple(rgb) + (255,)
+
+        cloth = Image.new("RGBA", (128, 128), base)
+        draw = ImageDraw.Draw(cloth)
+        draw.rectangle((2, 2, 125, 125), outline=dark, width=5)
+        draw.line((7, 8, 120, 13), fill=(255, 255, 255, 65), width=3)
+        draw.line((7, 119, 120, 114), fill=(0, 0, 0, 45), width=3)
+        draw.rectangle((4, 52, 123, 76), fill=pale)
+        shield = [(48, 43), (80, 43), (78, 72), (64, 91), (50, 72)]
+        draw.polygon(shield, fill=dark, outline=pale, width=3)
+        draw.ellipse((58, 54, 70, 66), fill=pale)
+        draw.line((64, 63, 64, 79), fill=pale, width=3)
+        cloth.save(OUT / "block" / f"{name}.png", optimize=True)
+
+        # Clear inventory icon showing the preset color and a short planted pole.
+        icon_image = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+        icon_draw = ImageDraw.Draw(icon_image)
+        icon_draw.line((8, 4, 8, 62), fill=dark, width=5)
+        icon_draw.line((8, 5, 8, 61), fill=(151, 112, 74, 255), width=2)
+        icon_draw.polygon([(11, 7), (59, 9), (57, 48), (11, 46)],
+                          fill=base, outline=dark)
+        icon_draw.line((13, 26, 57, 27), fill=pale, width=4)
+        icon_draw.polygon([(29, 18), (40, 18), (39, 29), (34, 35), (29, 29)],
+                          fill=dark, outline=pale)
+        icon_draw.ellipse((32, 21, 36, 25), fill=pale)
+        icon_image.save(OUT / "item" / f"{name}.png", optimize=True)
+
+        # The block is an invisible renderer anchor; the complete pole and cloth are drawn in BER.
+        model = {
+            "ambientocclusion": False,
+            "textures": {"particle": f"ultrasmod:block/{name}"},
+            "elements": []
+        }
+        (block_models / f"{name}.json").write_text(
+            json.dumps(model, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
+        variants = {}
+        for facing, rotation in rotations.items():
+            variants[f"facing={facing},part=0,design=0"] = {
+                "model": f"ultrasmod:block/{name}",
+                "y": rotation
+            }
+        (block_states / f"{name}.json").write_text(
+            json.dumps({"variants": variants}, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8"
+        )
+        (item_models / f"{name}.json").write_text(
+            json.dumps({
+                "parent": "minecraft:item/generated",
+                "textures": {"layer0": f"ultrasmod:item/{name}"}
+            }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
+        (item_definitions / f"{name}.json").write_text(
+            json.dumps({
+                "model": {"type": "minecraft:model", "model": f"ultrasmod:item/{name}"}
+            }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
+
+
+write_2m_preset_flags()
+
+# Clean up old spawn-egg item models and obsolete zombie texture.
 
 # Clean up old spawn-egg item models and obsolete zombie texture.
 for team in teams:

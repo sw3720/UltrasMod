@@ -96,14 +96,28 @@ public class UltrasMod implements ModInitializer {
     public static final Block SUPPORTER_BANNER_BLOCK = registerCanvasBlock("supporter_banner",
             new SupporterFlagBlock(AbstractBlock.Settings.copy(Blocks.WHITE_WOOL)
                     .registryKey(RegistryKey.of(RegistryKeys.BLOCK, id("supporter_banner")))
-                    .strength(0.7f).nonOpaque().noCollision()), 12, 3);
+                    .strength(0.7f).nonOpaque().noCollision(), false, null), 12, 3);
+
+    // Compact 2m installed flags: each item has a fixed fabric color and no custom design slot.
+    public static final Block SUPPORTER_FLAG_2M_GREEN = registerPresetFlagBlock("supporter_flag_2m_green", "green");
+    public static final Block SUPPORTER_FLAG_2M_BLUE = registerPresetFlagBlock("supporter_flag_2m_blue", "blue");
+    public static final Block SUPPORTER_FLAG_2M_RED = registerPresetFlagBlock("supporter_flag_2m_red", "red");
+    public static final Block SUPPORTER_FLAG_2M_YELLOW = registerPresetFlagBlock("supporter_flag_2m_yellow", "yellow");
+    public static final Block SUPPORTER_FLAG_2M_BLACK = registerPresetFlagBlock("supporter_flag_2m_black", "black");
+    public static final Block SUPPORTER_FLAG_2M_WHITE = registerPresetFlagBlock("supporter_flag_2m_white", "white");
+    public static final Block SUPPORTER_FLAG_2M_PURPLE = registerPresetFlagBlock("supporter_flag_2m_purple", "purple");
+    public static final Block SUPPORTER_FLAG_2M_ORANGE = registerPresetFlagBlock("supporter_flag_2m_orange", "orange");
 
     // Block entity state is attached to each tile; the renderer draws the full cloth from PART=0.
     public static final BlockEntityType<FlagPoleBlockEntity> FLAG_POLE_BLOCK_ENTITY = Registry.register(
             Registries.BLOCK_ENTITY_TYPE,
             id("flag_pole"),
             FabricBlockEntityTypeBuilder.create(FlagPoleBlockEntity::new,
-                    SUPPORTER_FLAG_BLOCK, SUPPORTER_BANNER_BLOCK).build()
+                    SUPPORTER_FLAG_BLOCK, SUPPORTER_BANNER_BLOCK,
+                    SUPPORTER_FLAG_2M_GREEN, SUPPORTER_FLAG_2M_BLUE,
+                    SUPPORTER_FLAG_2M_RED, SUPPORTER_FLAG_2M_YELLOW,
+                    SUPPORTER_FLAG_2M_BLACK, SUPPORTER_FLAG_2M_WHITE,
+                    SUPPORTER_FLAG_2M_PURPLE, SUPPORTER_FLAG_2M_ORANGE).build()
     );
     public static final Item SUPPORTER_FLAG_CONTROLLER = registerItem("supporter_flag_controller",
             new SupporterFlagControllerItem(itemSettings("supporter_flag_controller").maxCount(1)));
@@ -174,6 +188,14 @@ public class UltrasMod implements ModInitializer {
                         // 깃발과 걸개
                         entries.add(SUPPORTER_FLAG_BLOCK);
                         entries.add(SUPPORTER_BANNER_BLOCK);
+                        entries.add(SUPPORTER_FLAG_2M_GREEN);
+                        entries.add(SUPPORTER_FLAG_2M_BLUE);
+                        entries.add(SUPPORTER_FLAG_2M_RED);
+                        entries.add(SUPPORTER_FLAG_2M_YELLOW);
+                        entries.add(SUPPORTER_FLAG_2M_BLACK);
+                        entries.add(SUPPORTER_FLAG_2M_WHITE);
+                        entries.add(SUPPORTER_FLAG_2M_PURPLE);
+                        entries.add(SUPPORTER_FLAG_2M_ORANGE);
                         entries.add(SUPPORTER_FLAG_CONTROLLER);
 
                         // 그림판
@@ -221,6 +243,14 @@ public class UltrasMod implements ModInitializer {
         Registry.register(Registries.ITEM, id(name),
                 new SupporterCanvasItem(registered, width, height, settings));
         return registered;
+    }
+
+    private static Block registerPresetFlagBlock(String name, String color) {
+        return registerCanvasBlock(name,
+                new SupporterFlagBlock(AbstractBlock.Settings.copy(Blocks.WHITE_WOOL)
+                        .registryKey(RegistryKey.of(RegistryKeys.BLOCK, id(name)))
+                        .strength(0.7f).nonOpaque().noCollision(), true, color),
+                2, 2);
     }
 
     private static Block registerBlock(String name, Block block) {
