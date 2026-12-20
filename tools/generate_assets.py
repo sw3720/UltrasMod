@@ -321,7 +321,8 @@ def draw_mini_flag(rgb):
 
 def write_fluttering_flag_texture(flag_name, base_image, amplitude):
     """Write an animated item texture with a travelling ripple across the cloth."""
-    frame_count = 8
+    # Medium flags use a deliberately simple 4-frame loop; mini flags keep 8.
+    frame_count = 4 if "medium" in flag_name else 8
     frame_width = base_image.width
     frame_height = base_image.height
     sheet = Image.new("RGBA", (frame_width, frame_height * frame_count), (0, 0, 0, 0))
@@ -347,9 +348,9 @@ def write_fluttering_flag_texture(flag_name, base_image, amplitude):
 
     (OUT / "item" / f"{flag_name}.png").write_bytes(b"")
     sheet.save(OUT / "item" / f"{flag_name}.png", optimize=True)
-    # 8 frames at 4 ticks each preserve the original 1.6-second loop.
-    # Disable interpolation to avoid continuous atlas texture uploads.
-    metadata = {"animation": {"frametime": 4}}
+    # Medium flags update less often and do not interpolate, keeping the animation light.
+    frame_ticks = 8 if "medium" in flag_name else 4
+    metadata = {"animation": {"frametime": frame_ticks}}
     (OUT / "item" / f"{flag_name}.png.mcmeta").write_text(
         json.dumps(metadata, indent=2) + chr(10), encoding="utf-8"
     )
@@ -359,7 +360,7 @@ def write_flag_family(prefix, draw_flag, third_scale, first_scale):
     for team, rgb in teams.items():
         flag_name = prefix if team == "green" else f"{prefix}_{team}"
         base_flag = draw_flag(rgb)
-        amplitude = 3.0 if "mini" in prefix else 4.4
+        amplitude = 3.0 if "mini" in prefix else 2.2
         write_fluttering_flag_texture(flag_name, base_flag, amplitude)
         display = {
             "thirdperson_righthand": {
