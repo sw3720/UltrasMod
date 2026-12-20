@@ -701,16 +701,19 @@ def write_2m_preset_flags():
         name = f"supporter_flag_2m_{team}"
         base = tuple(rgb) + (255,)
 
+        # A distinct small installed pennant: solid team colour with a forked tail.
+        # It deliberately has no large-flag crest, slogan, or scaled-down artwork.
         cloth = Image.new("RGBA", (144, 96), base)
         draw = ImageDraw.Draw(cloth)
-        draw.rectangle((2, 2, 141, 93), outline=dark, width=5)
-        draw.line((7, 8, 136, 12), fill=(255, 255, 255, 65), width=3)
-        draw.line((7, 87, 136, 83), fill=(0, 0, 0, 45), width=3)
-        draw.rectangle((4, 38, 139, 58), fill=pale)
-        shield = [(57, 27), (87, 27), (85, 53), (72, 73), (59, 53)]
-        draw.polygon(shield, fill=dark, outline=pale, width=3)
-        draw.ellipse((66, 38, 78, 50), fill=pale)
-        draw.line((72, 48, 72, 64), fill=pale, width=3)
+        draw.polygon([(2, 2), (141, 2), (113, 48), (141, 93), (2, 93)],
+                     fill=base)
+        edge = tuple(max(0, int(c * 0.62)) for c in rgb) + (255,)
+        draw.line([(2, 2), (141, 2), (113, 48), (141, 93), (2, 93), (2, 2)],
+                  fill=edge, width=4)
+        # A narrow reinforced hoist edge and restrained fabric seams.
+        draw.rectangle((4, 5, 10, 90), fill=edge)
+        draw.line((14, 8, 14, 88), fill=(255, 255, 255, 42), width=2)
+        draw.line((20, 7, 20, 89), fill=(0, 0, 0, 24), width=1)
         cloth.save(OUT / "block" / f"{name}.png", optimize=True)
 
         # Clear inventory icon showing the preset color and a short planted pole.
@@ -718,12 +721,9 @@ def write_2m_preset_flags():
         icon_draw = ImageDraw.Draw(icon_image)
         icon_draw.line((8, 4, 8, 62), fill=dark, width=5)
         icon_draw.line((8, 5, 8, 61), fill=(151, 112, 74, 255), width=2)
-        icon_draw.polygon([(11, 9), (59, 11), (57, 42), (11, 40)],
+        icon_draw.polygon([(11, 10), (60, 12), (48, 31), (60, 51), (11, 49)],
                           fill=base, outline=dark)
-        icon_draw.line((13, 25, 57, 26), fill=pale, width=3)
-        icon_draw.polygon([(29, 18), (40, 18), (39, 28), (34, 33), (29, 28)],
-                          fill=dark, outline=pale)
-        icon_draw.ellipse((32, 21, 36, 25), fill=pale)
+        icon_draw.rectangle((11, 12, 16, 47), fill=edge)
         icon_image.save(OUT / "item" / f"{name}.png", optimize=True)
 
         # The block is an invisible renderer anchor; the complete pole and cloth are drawn in BER.
