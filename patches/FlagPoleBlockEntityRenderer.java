@@ -31,6 +31,7 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
     private static final float FLAG_HEIGHT = 4.0f;
     private static final float CLOTH_BOTTOM = 3.7f;
     private static final float POLE_HEIGHT = 8.0f;
+    private static final float PRESET_2M_POLE_HEIGHT = 2.0f;
     private static final float PIVOT_X = 0.41f;
     private static final float PIVOT_Z = 0.50f;
     private static final int CLOTH_SEGMENTS = 16;
@@ -61,14 +62,20 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
 
         int storedDesign = entity.getCustomDesignId();
         int design = storedDesign > 0 ? storedDesign % 64 : state.get(SupporterFlagBlock.DESIGN);
-        Identifier defaultClothTexture = Identifier.of(UltrasMod.MOD_ID,
-                "textures/block/flag_cloth_" + String.format(java.util.Locale.ROOT, "%02d", design)
-                        + "_static.png");
+        String presetColor = flagBlock.getPresetColor();
+        Identifier defaultClothTexture = presetColor == null
+                ? Identifier.of(UltrasMod.MOD_ID,
+                    "textures/block/flag_cloth_" + String.format(java.util.Locale.ROOT, "%02d", design)
+                            + "_static.png")
+                : Identifier.of(UltrasMod.MOD_ID,
+                    "textures/block/supporter_flag_large_" + presetColor + "_static.png");
         String instanceKey = Long.toUnsignedString(entity.getPos().asLong(), 16);
         Identifier individualClothTexture = Identifier.of(UltrasMod.MOD_ID,
                 "textures/block/flag_cloth_custom_" + instanceKey + "_static.png");
-        Identifier clothTexture = MinecraftClient.getInstance().getResourceManager()
-                .getResource(individualClothTexture).isPresent()
+        // The default Ultras flag remains individually editable; fixed-color variants never
+        // inherit an old drawing saved for the same block position.
+        Identifier clothTexture = presetColor == null
+                && MinecraftClient.getInstance().getResourceManager().getResource(individualClothTexture).isPresent()
                 ? individualClothTexture : defaultClothTexture;
 
         Direction facing = state.get(SupporterFlagBlock.FACING);
@@ -143,8 +150,7 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
     }
 
 
-    /** Lightweight fixed-color 2m flag. Its small cloth ripples directly from the clock
-     * and never allocates or runs the large flag's Verlet cloth simulation. */
+    /** Lightweight fixed-color 2m flag with a genuinely swaying two-block mast. */
     private static void renderPreset2mFlag(FlagPoleBlockEntity entity, SupporterFlagBlock block,
                                           float tickDelta, MatrixStack matrices,
                                           VertexConsumerProvider vertexConsumers,
@@ -163,16 +169,20 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
         matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(yaw));
         matrices.translate(-PIVOT_X, 0.0, -PIVOT_Z);
 
+        // Pole and pennant share this fixed-base sway, so the cloth never detaches from its mast.
+        matrices.translate(PIVOT_X, 0.0, PIVOT_Z);
+        matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(-entity.getCompactSwayAngle(tickDelta)));
+        matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(entity.getCompactSideSwayAngle(tickDelta)));
+        matrices.translate(-PIVOT_X, 0.0, -PIVOT_Z);
+
         VertexConsumer pole = vertexConsumers.getBuffer(RenderLayer.getEntityCutoutNoCull(POLE_TEXTURE));
-        // The preset flag is 2m tall overall.
         renderBox(pole, matrices, 0.32f, 0.0f, 0.41f,
-                0.50f, 2.0f, 0.59f, light, overlay);
+                0.50f, PRESET_2M_POLE_HEIGHT, 0.59f, light, overlay);
 
         String color = block.getPresetColor() == null ? "green" : block.getPresetColor();
         Identifier clothTexture = Identifier.of(UltrasMod.MOD_ID,
                 "textures/block/supporter_flag_2m_" + color + ".png");
-        VertexConsumer cloth = vertexConsumers.getBuffer(
-                RenderLayer.getEntityCutoutNoCull(clothTexture));
+        VertexConsumer cloth = vertexConsumers.getBuffer(RenderLayer.getEntityCutoutNoCull(clothTexture));
         renderPreset2mCloth(cloth, matrices, light, overlay,
                 entity.getMotionPhase(tickDelta), entity.isSwinging());
 
@@ -181,23 +191,26 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
 
     private static void renderPreset2mCloth(VertexConsumer consumer, MatrixStack matrices,
                                              int light, int overlay, double phase, boolean moving) {
-        final int segments = 8;
+        final int segments = 10;
         float[][][] grid = new float[segments + 1][segments + 1][3];
-
         for (int x = 0; x <= segments; x++) {
             float u = x / (float) segments;
             float edge = u * u;
             for (int y = 0; y <= segments; y++) {
                 float v = y / (float) segments;
-                double wave = phase * 1.55 - u * 4.2 + v * 0.30;
-                float flutter = moving ? (float) Math.sin(wave) * 0.10f * edge : 0.0f;
-                float lift = moving ? (float) Math.cos(wave + 0.7) * 0.035f * edge : 0.0f;
-                grid[x][y][0] = 0.50f + u * 1.2f + flutter * 0.25f;
-                grid[x][y][1] = 0.95f + (1.0f - v) * 0.80f + lift;
-                grid[x][y][2] = 0.50f + flutter;
+                double wave = phase * 2.05 - u * 4.8 + v * 0.72;
+                float sideWave = moving
+                        ? (float) (Math.sin(wave) * 0.28 + Math.sin(wave * 1.65 + 0.6) * 0.07) * edge : 0.0f;
+                float horizontalRipple = moving
+                        ? (float) Math.sin(wave + v * 0.55) * 0.13f * edge : 0.0f;
+                float lift = moving
+                        ? (float) (Math.cos(wave + 0.7) * 0.105 + Math.sin(wave * 0.72 + v) * 0.045) * edge
+                        : 0.0f;
+                grid[x][y][0] = 0.50f + u * 1.20f + horizontalRipple;
+                grid[x][y][1] = 1.00f + (1.0f - v) * 0.82f + lift;
+                grid[x][y][2] = 0.50f + sideWave;
             }
         }
-
         for (int x = 0; x < segments; x++) {
             float u0 = x / (float) segments;
             float u1 = (x + 1) / (float) segments;
@@ -208,7 +221,6 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
                 float[] br = grid[x + 1][y + 1];
                 float[] tr = grid[x + 1][y];
                 float[] tl = grid[x][y];
-
                 float e1x = br[0] - bl[0], e1y = br[1] - bl[1], e1z = br[2] - bl[2];
                 float e2x = tl[0] - bl[0], e2y = tl[1] - bl[1], e2z = tl[2] - bl[2];
                 float nx = e1y * e2z - e1z * e2y;
@@ -220,7 +232,6 @@ public class FlagPoleBlockEntityRenderer implements BlockEntityRenderer<FlagPole
                 } else {
                     nx = 0.0f; ny = 0.0f; nz = 1.0f;
                 }
-
                 put(consumer, matrices, bl, u0, v1, nx, ny, nz, light, overlay);
                 put(consumer, matrices, br, u1, v1, nx, ny, nz, light, overlay);
                 put(consumer, matrices, tr, u1, v0, nx, ny, nz, light, overlay);

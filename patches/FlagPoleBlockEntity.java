@@ -91,19 +91,33 @@ public class FlagPoleBlockEntity extends BlockEntity {
         return raw;
     }
 
-    /** Secondary axis for the standing figure-eight motion. */
+    /** Secondary axis gives the upright/lowered pole stroke a restrained figure-eight path. */
     public float getSwingSideAngle(float tickDelta) {
         if (!swinging || getWorld() == null || motionMode != MOTION_FIGURE_EIGHT) return 0.0f;
         double p = getMotionPhase(tickDelta);
-        return (float) (12.0 * Math.sin(2.0 * p));
+        return (float) (8.5 * Math.sin(2.0 * p));
     }
 
-    /** Main down/up stroke for the figure-eight, or fixed lean for overhead circle. */
+    /**
+     * Main planted-base stroke: 0° is fully raised/upright and 80° is the lowered,
+     * near-horizontal position. The pole returns to the exact upright position each cycle.
+     */
     public float getSwingDepthAngle(float tickDelta) {
         if (!swinging || getWorld() == null) return 0.0f;
         if (motionMode == MOTION_OVERHEAD_CIRCLE) return 30.0f;
         double p = getMotionPhase(tickDelta);
-        return (float) (45.0 * Math.sin(p));
+        return (float) (40.0 * (1.0 - Math.cos(p)));
+    }
+
+    /** Small installed pennants use their own gentler mast motion. */
+    public float getCompactSwayAngle(float tickDelta) {
+        if (!swinging || getWorld() == null) return 0.0f;
+        return (float) (5.0 * Math.sin(getMotionPhase(tickDelta)));
+    }
+
+    public float getCompactSideSwayAngle(float tickDelta) {
+        if (!swinging || getWorld() == null) return 0.0f;
+        return (float) (2.4 * Math.sin(getMotionPhase(tickDelta) * 2.0 + 0.35));
     }
 
     /** Azimuth of the overhead O-shaped motion. */

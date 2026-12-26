@@ -31,15 +31,22 @@ public class SupporterFlagBlock extends Block implements BlockEntityProvider {
 
     private final boolean installedFlag;
     private final String presetColor;
+    private final boolean compactPresetFlag;
 
     public SupporterFlagBlock(Settings settings) {
-        this(settings, true, null);
+        this(settings, true, null, false);
     }
 
     public SupporterFlagBlock(Settings settings, boolean installedFlag, String presetColor) {
+        this(settings, installedFlag, presetColor, presetColor != null);
+    }
+
+    public SupporterFlagBlock(Settings settings, boolean installedFlag, String presetColor,
+                              boolean compactPresetFlag) {
         super(settings);
         this.installedFlag = installedFlag;
         this.presetColor = presetColor;
+        this.compactPresetFlag = compactPresetFlag;
         setDefaultState(getStateManager().getDefaultState()
                 .with(FACING, Direction.NORTH).with(PART, 0).with(DESIGN, 0));
     }
@@ -49,6 +56,10 @@ public class SupporterFlagBlock extends Block implements BlockEntityProvider {
     }
 
     public boolean isCompactPresetFlag() {
+        return compactPresetFlag;
+    }
+
+    public boolean hasPresetColor() {
         return presetColor != null;
     }
 

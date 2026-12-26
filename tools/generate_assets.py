@@ -573,11 +573,12 @@ for locale in ("ko_kr", "en_us"):
 
 for locale in ("ko_kr", "en_us"):
     for team, colour_label in flag_colour_labels[locale].items():
-        suffix = "" if team == "green" else f"_{team}"
         if locale == "ko_kr":
             prop_labels[locale][f"block.ultrasmod.supporter_flag_2m_{team}"] = f"2m 설치형 깃발 ({colour_label})"
+            prop_labels[locale][f"block.ultrasmod.supporter_flag_large_{team}"] = f"대형기 설치형 ({colour_label})"
         else:
             prop_labels[locale][f"block.ultrasmod.supporter_flag_2m_{team}"] = f"2m Installed Flag ({colour_label})"
+            prop_labels[locale][f"block.ultrasmod.supporter_flag_large_{team}"] = f"Large Installed Flag ({colour_label})"
 
 for locale in ("ko_kr", "en_us"):
     path=OUT.parent/"lang"/f"{locale}.json"
@@ -759,6 +760,89 @@ def write_2m_preset_flags():
 
 
 write_2m_preset_flags()
+
+
+def write_large_preset_flags():
+    """Generate eight full-size, solid-color installed flags separate from the editable Ultras flag."""
+    assets = OUT.parent
+    block_models = assets / "models" / "block"
+    item_models = assets / "models" / "item"
+    block_states = assets / "blockstates"
+    item_definitions = assets / "items"
+    for folder in (block_models, item_models, block_states, item_definitions):
+        folder.mkdir(parents=True, exist_ok=True)
+
+    rotations = {"north": 0, "east": 90, "south": 180, "west": 270}
+    for team, rgb in teams.items():
+        name = f"supporter_flag_large_{team}"
+        base = tuple(rgb) + (255,)
+        edge = tuple(max(0, int(c * 0.55)) for c in rgb) + (255,)
+        # Full 4m square fabric: solid team color, with no Ultras crest or lettering.
+        cloth = Image.new("RGBA", (160, 160), base)
+        draw = ImageDraw.Draw(cloth)
+        draw.rectangle((2, 2, 157, 157), outline=edge, width=5)
+        draw.rectangle((7, 7, 16, 152), fill=edge)
+        draw.line((21, 9, 21, 150), fill=(255, 255, 255, 48), width=2)
+        draw.line((10, 22, 150, 22), fill=(255, 255, 255, 28), width=1)
+        draw.line((10, 138, 150, 138), fill=(0, 0, 0, 24), width=1)
+        for y in range(18, 151, 18):
+            draw.ellipse((10, y - 1, 13, y + 2), fill=(235, 235, 220, 170))
+        static_cloth = cloth.resize((480, 480), Image.Resampling.NEAREST)
+        static_cloth.save(OUT / "block" / f"{name}_static.png", optimize=True)
+
+        sheet = Image.new("RGBA", (160, 160 * CLOTH_FRAME_COUNT), (0, 0, 0, 0))
+        for frame in range(CLOTH_FRAME_COUNT):
+            sheet.paste(flutter_cloth_surface(cloth, "flag", frame), (0, frame * 160))
+        sheet.save(OUT / "block" / f"{name}.png", optimize=True)
+        (OUT / "block" / f"{name}.png.mcmeta").write_text(
+            json.dumps({"animation": {
+                "width": 160, "height": 160, "frametime": 2,
+                "interpolate": True, "frames": list(range(CLOTH_FRAME_COUNT))
+            }}, indent=2) + "\n", encoding="utf-8"
+        )
+
+        icon_image = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+        icon_draw = ImageDraw.Draw(icon_image)
+        icon_draw.line((8, 2, 8, 62), fill=(27, 30, 27, 255), width=5)
+        icon_draw.line((8, 3, 8, 61), fill=(151, 112, 74, 255), width=2)
+        icon_draw.polygon([(11, 5), (60, 8), (60, 48), (11, 46)],
+                          fill=base, outline=(25, 31, 26, 255))
+        icon_draw.rectangle((11, 8, 15, 44), fill=edge)
+        icon_draw.line((17, 10, 56, 12), fill=(255, 255, 255, 70), width=1)
+        icon_image.save(OUT / "item" / f"{name}.png", optimize=True)
+
+        model = {
+            "ambientocclusion": False,
+            "textures": {"particle": f"ultrasmod:block/{name}"},
+            "elements": []
+        }
+        (block_models / f"{name}.json").write_text(
+            json.dumps(model, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
+        variants = {}
+        for facing, rotation in rotations.items():
+            variants[f"facing={facing},part=0,design=0"] = {
+                "model": f"ultrasmod:block/{name}",
+                "y": rotation
+            }
+        (block_states / f"{name}.json").write_text(
+            json.dumps({"variants": variants}, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8"
+        )
+        (item_models / f"{name}.json").write_text(
+            json.dumps({
+                "parent": "minecraft:item/generated",
+                "textures": {"layer0": f"ultrasmod:item/{name}"}
+            }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
+        (item_definitions / f"{name}.json").write_text(
+            json.dumps({
+                "model": {"type": "minecraft:model", "model": f"ultrasmod:item/{name}"}
+            }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
+
+
+write_large_preset_flags()
 
 # Clean up old spawn-egg item models and obsolete zombie texture.
 

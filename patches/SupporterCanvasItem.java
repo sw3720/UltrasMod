@@ -37,6 +37,7 @@ public class SupporterCanvasItem extends BlockItem {
         if (!(getBlock() instanceof SupporterFlagBlock canvas)) return ActionResult.FAIL;
         boolean isLargeFlag = width == 3 && height == 3
                 && canvas.isInstalledFlag() && !canvas.isCompactPresetFlag();
+        boolean isPresetLargeFlag = isLargeFlag && canvas.hasPresetColor();
         boolean isPreset2mFlag = width == 2 && height == 2 && canvas.isCompactPresetFlag();
         boolean isFloorFlag = isLargeFlag || isPreset2mFlag;
         BlockPos anchor;
@@ -83,7 +84,7 @@ public class SupporterCanvasItem extends BlockItem {
         }
 
         int designId = 0;
-        if (!isPreset2mFlag) {
+        if (!isPreset2mFlag && !isPresetLargeFlag) {
             try {
                 designId = reserveDesignSlot(isLargeFlag);
             } catch (IOException | NumberFormatException exception) {
@@ -104,7 +105,7 @@ public class SupporterCanvasItem extends BlockItem {
                     .with(SupporterFlagBlock.FACING, facing)
                     .with(SupporterFlagBlock.PART, 0)
                     .with(SupporterFlagBlock.DESIGN, 0), Block.NOTIFY_ALL);
-            if (isLargeFlag
+            if (isLargeFlag && !isPresetLargeFlag
                     && world.getBlockEntity(anchor) instanceof kr.ultrasmod.block.entity.FlagPoleBlockEntity flagEntity) {
                 flagEntity.setCustomDesignId(designId);
             }

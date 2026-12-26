@@ -108,6 +108,16 @@ public class UltrasMod implements ModInitializer {
     public static final Block SUPPORTER_FLAG_2M_PURPLE = registerPresetFlagBlock("supporter_flag_2m_purple", "purple");
     public static final Block SUPPORTER_FLAG_2M_ORANGE = registerPresetFlagBlock("supporter_flag_2m_orange", "orange");
 
+    // Full-size preset-color installed flags; the original Ultras flag keeps its custom art editor.
+    public static final Block SUPPORTER_FLAG_LARGE_GREEN = registerLargePresetFlagBlock("supporter_flag_large_green", "green");
+    public static final Block SUPPORTER_FLAG_LARGE_BLUE = registerLargePresetFlagBlock("supporter_flag_large_blue", "blue");
+    public static final Block SUPPORTER_FLAG_LARGE_RED = registerLargePresetFlagBlock("supporter_flag_large_red", "red");
+    public static final Block SUPPORTER_FLAG_LARGE_YELLOW = registerLargePresetFlagBlock("supporter_flag_large_yellow", "yellow");
+    public static final Block SUPPORTER_FLAG_LARGE_BLACK = registerLargePresetFlagBlock("supporter_flag_large_black", "black");
+    public static final Block SUPPORTER_FLAG_LARGE_WHITE = registerLargePresetFlagBlock("supporter_flag_large_white", "white");
+    public static final Block SUPPORTER_FLAG_LARGE_PURPLE = registerLargePresetFlagBlock("supporter_flag_large_purple", "purple");
+    public static final Block SUPPORTER_FLAG_LARGE_ORANGE = registerLargePresetFlagBlock("supporter_flag_large_orange", "orange");
+
     // Block entity state is attached to each tile; the renderer draws the full cloth from PART=0.
     public static final BlockEntityType<FlagPoleBlockEntity> FLAG_POLE_BLOCK_ENTITY = Registry.register(
             Registries.BLOCK_ENTITY_TYPE,
@@ -117,7 +127,11 @@ public class UltrasMod implements ModInitializer {
                     SUPPORTER_FLAG_2M_GREEN, SUPPORTER_FLAG_2M_BLUE,
                     SUPPORTER_FLAG_2M_RED, SUPPORTER_FLAG_2M_YELLOW,
                     SUPPORTER_FLAG_2M_BLACK, SUPPORTER_FLAG_2M_WHITE,
-                    SUPPORTER_FLAG_2M_PURPLE, SUPPORTER_FLAG_2M_ORANGE).build()
+                    SUPPORTER_FLAG_2M_PURPLE, SUPPORTER_FLAG_2M_ORANGE,
+                    SUPPORTER_FLAG_LARGE_GREEN, SUPPORTER_FLAG_LARGE_BLUE,
+                    SUPPORTER_FLAG_LARGE_RED, SUPPORTER_FLAG_LARGE_YELLOW,
+                    SUPPORTER_FLAG_LARGE_BLACK, SUPPORTER_FLAG_LARGE_WHITE,
+                    SUPPORTER_FLAG_LARGE_PURPLE, SUPPORTER_FLAG_LARGE_ORANGE).build()
     );
     public static final Item SUPPORTER_FLAG_CONTROLLER = registerItem("supporter_flag_controller",
             new SupporterFlagControllerItem(itemSettings("supporter_flag_controller").maxCount(1)));
@@ -188,6 +202,14 @@ public class UltrasMod implements ModInitializer {
                         // 깃발과 걸개
                         entries.add(SUPPORTER_FLAG_BLOCK);
                         entries.add(SUPPORTER_BANNER_BLOCK);
+                        entries.add(SUPPORTER_FLAG_LARGE_GREEN);
+                        entries.add(SUPPORTER_FLAG_LARGE_BLUE);
+                        entries.add(SUPPORTER_FLAG_LARGE_RED);
+                        entries.add(SUPPORTER_FLAG_LARGE_YELLOW);
+                        entries.add(SUPPORTER_FLAG_LARGE_BLACK);
+                        entries.add(SUPPORTER_FLAG_LARGE_WHITE);
+                        entries.add(SUPPORTER_FLAG_LARGE_PURPLE);
+                        entries.add(SUPPORTER_FLAG_LARGE_ORANGE);
                         entries.add(SUPPORTER_FLAG_2M_GREEN);
                         entries.add(SUPPORTER_FLAG_2M_BLUE);
                         entries.add(SUPPORTER_FLAG_2M_RED);
@@ -249,8 +271,16 @@ public class UltrasMod implements ModInitializer {
         return registerCanvasBlock(name,
                 new SupporterFlagBlock(AbstractBlock.Settings.copy(Blocks.WHITE_WOOL)
                         .registryKey(RegistryKey.of(RegistryKeys.BLOCK, id(name)))
-                        .strength(0.7f).nonOpaque().noCollision(), true, color),
+                        .strength(0.7f).nonOpaque().noCollision(), true, color, true),
                 2, 2);
+    }
+
+    private static Block registerLargePresetFlagBlock(String name, String color) {
+        return registerCanvasBlock(name,
+                new SupporterFlagBlock(AbstractBlock.Settings.copy(Blocks.WHITE_WOOL)
+                        .registryKey(RegistryKey.of(RegistryKeys.BLOCK, id(name)))
+                        .strength(0.7f).nonOpaque().noCollision(), true, color, false),
+                3, 3);
     }
 
     private static Block registerBlock(String name, Block block) {

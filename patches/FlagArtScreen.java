@@ -418,37 +418,11 @@ public class FlagArtScreen extends Screen {
                     }
                     """.formatted(canvasWidth, canvasHeight, frameList));
 
-            // Automatically enable the generated pack and reload it. Previously the
-            // PNG was only written to disk, so F3+T could not see it until the user
-            // manually enabled that pack; this also avoids the wrong design slot.
-            var packManager = client.getResourcePackManager();
-            packManager.scanPacks();
-            String packId = "file/UltrasMod_Custom_Art";
-            if (!packManager.hasProfile(packId)) {
-                throw new IOException("사용자 도안 리소스팩을 찾지 못했습니다: " + packId);
+            statusMessage = "도안 저장 완료. 적용하려면 F3+T로 리소스를 직접 새로고침하세요.";
+            if (client.player != null) {
+                client.player.sendMessage(Text.literal(statusMessage), false);
             }
-
-            // Put the custom artwork first in the selected stack so it has the
-            // highest priority over the mod's bundled default flag textures.
-            client.options.resourcePacks.remove(packId);
-            client.options.resourcePacks.add(0, packId);
-            client.options.refreshResourcePacks(packManager);
-            client.options.write();
-
-            statusMessage = "도안 저장 완료 · 리소스 다시 불러오는 중...";
-            client.reloadResources().whenComplete((ignored, failure) -> client.execute(() -> {
-                if (failure != null) {
-                    statusMessage = "도안은 저장됐지만 리소스 적용 실패: " + failure.getMessage();
-                    if (client.player != null) client.player.sendMessage(Text.literal(statusMessage), false);
-                    return;
-                }
-                if (client.player != null) {
-                    client.player.sendMessage(Text.literal(
-                            "도안 저장 및 적용 완료: " + savedDesignName + " · 깃발 " + (designId + 1) + "번"
-                    ), false);
-                }
-                close();
-            }));
+            close();
         } catch (IOException | RuntimeException exception) {
             statusMessage = "도안 저장 실패: " + exception.getMessage();
             if (client.player != null) client.player.sendMessage(Text.literal(statusMessage), false);
